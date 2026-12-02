@@ -525,7 +525,7 @@ window.insertarServicio = async (v) => {
             '</div>' +
             '<div style="width:120px;">' +
               '<label style="font-size:10px;font-weight:900;color:#1d4ed8;text-transform:uppercase;display:block;margin-bottom:4px;" title="% del precio sujeto a IVA. El resto es exento. Vacío = 100%.">Base IVA (%)</label>' +
-              '<input id="sw_cir_base_iva" type="number" step="1" min="0" max="100" value="'+(_cirBasePorcDefault != null ? _cirBasePorcDefault : '')+'" style="width:100%;border:2px solid #bfdbfe;border-radius:10px;padding:10px 8px;font-size:14px;font-weight:900;outline:none;box-sizing:border-box;" placeholder="100%" oninput="_recalcCirModal()">' +
+              '<input id="sw_cir_base_iva" type="number" readonly value="'+(_cirBasePorcDefault != null ? _cirBasePorcDefault : 100)+'" style="width:100%;border:2px solid #e2e8f0;border-radius:10px;padding:10px 8px;font-size:14px;font-weight:900;outline:none;box-sizing:border-box;background:#f1f5f9;color:#64748b;cursor:not-allowed;" placeholder="100%">' +
             '</div>' +
           '</div>' +
           '<div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-bottom:8px;">' +
