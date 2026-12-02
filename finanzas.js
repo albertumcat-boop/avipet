@@ -1312,9 +1312,10 @@ window.editarRegistroPelu = async (idDoc) => {
   ).join('');
 
   const opsPago = [
-    '<option value="usd"   '+(r.modoPago==='usd'  ?'selected':'')+'>USD</option>',
-    '<option value="bs"    '+(r.modoPago==='bs'   ?'selected':'')+'>Bolivares</option>',
-    '<option value="mixto" '+(r.modoPago==='mixto'?'selected':'')+'>Mixto</option>',
+    '<option value="usd"    '+(r.modoPago==='usd'   ?'selected':'')+'>USD</option>',
+    '<option value="bs"     '+(r.modoPago==='bs'    ?'selected':'')+'>Bolivares</option>',
+    '<option value="mixto"  '+(r.modoPago==='mixto' ?'selected':'')+'>Mixto</option>',
+    '<option value="cashea" '+((r.modoPago==='cashea'||r.formaPago==='cashea')?'selected':'')+'>🟣 Cashea</option>',
   ].join('');
 
   const { value: form } = await Swal.fire({
@@ -1397,6 +1398,22 @@ window.editarRegistroPelu = async (idDoc) => {
   }
 
   try {
+    // Recalcular montoPagadoUSD / montoPagadoBS / formaPago según modoPago elegido
+    const _mp = form.modoPago;
+    const _mpagoExtra = {};
+    if (_mp === 'cashea') {
+      _mpagoExtra.montoPagadoUSD = 0;
+      _mpagoExtra.montoPagadoBS  = p;
+      _mpagoExtra.formaPago      = 'cashea';
+    } else if (_mp === 'bs') {
+      _mpagoExtra.montoPagadoUSD = 0;
+      _mpagoExtra.montoPagadoBS  = p;
+      _mpagoExtra.formaPago      = 'bs';
+    } else if (_mp === 'usd') {
+      _mpagoExtra.montoPagadoUSD = p;
+      _mpagoExtra.montoPagadoBS  = 0;
+      _mpagoExtra.formaPago      = 'usd';
+    }
     await updateDoc(doc(db, "servicios_estetica", idDoc), {
       precioTotal:        p,
       pagoPeluquera,
@@ -1404,9 +1421,10 @@ window.editarRegistroPelu = async (idDoc) => {
       pagoAyudanteExtra,
       ingresoAvipet,
       insumosAdicionales: insumos,
-      modoPago:           form.modoPago,
+      modoPago:           _mp,
       tridente,
       editadoEn:          serverTimestamp(),
+      ..._mpagoExtra,
     });
     await Swal.fire({ icon:'success', title:'Registro actualizado', timer:1500, showConfirmButton:false });
     window.mostrarDashboardPelu();
