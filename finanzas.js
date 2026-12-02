@@ -605,6 +605,11 @@ window.mostrarDashboardVet = async () => {
       const btnDetallado = document.createElement('button');
       btnDetallado.innerHTML = '🖨️ Detallado';
       btnDetallado.style.cssText = 'padding:8px;background:'+col.color+';color:#fff;border:none;border-radius:8px;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;';
+      // Botón solo descontar (sin ticket)
+      const btnSoloDesc = document.createElement('button');
+      btnSoloDesc.innerHTML = '✅ Solo descontar';
+      btnSoloDesc.style.cssText = 'padding:8px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;grid-column:1/-1;';
+      botonesImp.style.gridTemplateColumns = '1fr 1fr';
       (function(nd, gd, dd, inputId) {
         async function _imprimir(tipo) {
           const inp = document.getElementById(inputId);
@@ -627,11 +632,33 @@ window.mostrarDashboardVet = async () => {
             else window._imprimirReporteDoctor(nd, gd, dd, 0);
           }
         }
+        async function _soloDescontar() {
+          const inp = document.getElementById(inputId);
+          const abono = inp ? parseFloat(inp.value) || 0 : 0;
+          if (abono <= 0) return Swal.fire({ icon:'warning', title:'Monto inválido', text:'Escribe un monto a descontar' });
+          if (abono > dd + 0.001) return Swal.fire({ icon:'warning', title:'Monto mayor a la deuda', text:'Máximo: $'+dd.toFixed(2) });
+          const conf = await Swal.fire({
+            icon:'question', title:'Descontar deuda',
+            html:'<p>Se descontarán <b style="color:#dc2626;">$'+abono.toFixed(2)+'</b> de la deuda de <b>'+nd+'</b>.</p>' +
+                 '<p style="color:#64748b;font-size:12px;">Deuda restante: $'+(Math.max(0,dd-abono)).toFixed(2)+'</p>',
+            showCancelButton:true, confirmButtonText:'Confirmar', confirmButtonColor:'#16a34a', cancelButtonText:'Cancelar'
+          });
+          if (!conf.isConfirmed) return;
+          await window._aplicarDeduccionDoc(nd, dd, abono);
+          const resto = Math.max(0, dd - abono);
+          await Swal.fire({ icon:'success', title:'Descuento registrado',
+            html:'<p><b>$'+abono.toFixed(2)+'</b> descontados de la deuda de '+nd+'.</p>' +
+                 (resto > 0 ? '<p style="color:#dc2626;">Deuda restante: <b>$'+resto.toFixed(2)+'</b></p>' : '<p style="color:#16a34a;font-weight:900;">¡Deuda saldada!</p>'),
+            timer:2500, showConfirmButton:false });
+          window.mostrarDashboardVet && window.mostrarDashboardVet();
+        }
         btnSimple.onclick    = function() { _imprimir('simple'); };
         btnDetallado.onclick = function() { _imprimir('detallado'); };
+        btnSoloDesc.onclick  = function() { _soloDescontar(); };
       })(nombreDoc, g, deuda, deudaInputId);
       botonesImp.appendChild(btnSimple);
       botonesImp.appendChild(btnDetallado);
+      botonesImp.appendChild(btnSoloDesc);
       secDoc.appendChild(botonesImp);
       contenedor.appendChild(secDoc);
     });
@@ -1916,10 +1943,31 @@ window._imprimirReporteDoctorSimple = function(nombre, g, deuda, deduccion) {
   const neto      = Math.max(0, comision - ivaDoc - casheaDoc);
   const numAt     = (g.consultas||[]).length;
   const feePct    = (_getCasheaFee()*100).toFixed(1);
+  const fp        = g.formasPago || {};
+
+  // Desglose USD vs Bs
+  const ventaUSD  = (fp.dolares||0) + (fp.mixtoUSD||0);
+  const ventaBS   = (fp.movil||0) + (fp.mixtoBS||0) + (fp.cashea||0) + (fp.otro||0);
+  const porcUSD   = bruto > 0 ? ventaUSD / bruto : 0;
+  const porcBS    = bruto > 0 ? ventaBS  / bruto : 0;
+  const netoUSD   = parseFloat((neto * porcUSD).toFixed(2));
+  const netoBS    = parseFloat((neto * porcBS).toFixed(2));
+  const hayMixto  = (fp.mixto||0) > 0;
+
+  const netoDesglose = (ventaUSD > 0 || ventaBS > 0) ?
+    `<div class="hr"></div>
+    <div style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:3px 0;">Desglose cobro</div>
+    ${ventaUSD>0?`<div class="row"><span class="lbl">💵 Cobrado USD</span><span style="color:#1d4ed8;font-weight:900;">$${ventaUSD.toFixed(2)}</span></div>`:''}
+    ${ventaBS>0?`<div class="row"><span class="lbl">🪙 Cobrado Bs</span><span style="color:#92400e;font-weight:900;">$${ventaBS.toFixed(2)} (${(ventaBS*tasa).toFixed(0)} Bs)</span></div>`:''}
+    ${hayMixto?`<div style="font-size:8px;color:#64748b;padding:1px 0;">  Mixto: $${(fp.mixtoUSD||0).toFixed(2)} USD + $${(fp.mixtoBS||0).toFixed(2)} Bs</div>`:''}
+    <div class="hr"></div>
+    <div style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:3px 0;">Neto doctor por moneda</div>
+    ${netoUSD>0?`<div class="row"><span class="lbl">💵 Dr. en USD</span><span style="color:#1d4ed8;font-size:14px;font-weight:900;">$${netoUSD.toFixed(2)}</span></div>`:''}
+    ${netoBS>0?`<div class="row"><span class="lbl">🪙 Dr. en Bs</span><span style="color:#92400e;font-size:14px;font-weight:900;">$${netoBS.toFixed(2)}<br><span style="font-size:9px;">${(netoBS*tasa).toFixed(0)} Bs</span></span></div>`:''}` : '';
+
   const servResumen = Object.values(g.servicios || {}).sort((a,b)=>b.count-a.count).map(s =>
     `<div class="row"><span class="lbl">${s.nombre}${s.cashea?' 🟣':''} x${s.count}</span><span>$${(s.netoDoc||0).toFixed(2)}</span></div>`
   ).join('');
-  const fp = g.formasPago || {};
   const fps = [
     { l:'Dolares', v: fp.dolares }, { l:'Pago Movil', v: fp.movil },
     { l:'Cashea', v: fp.cashea },
@@ -1941,7 +1989,7 @@ window._imprimirReporteDoctorSimple = function(nombre, g, deuda, deduccion) {
     <span style="font-size:13px;font-weight:900;">NETO DOCTOR</span>
     <span style="font-size:16px;font-weight:900;">$${neto.toFixed(2)}</span>
   </div>
-  <div class="row"><span class="lbl">En Bs (${tasa.toFixed(2)})</span><span><b>${(neto*tasa).toFixed(2)}</b></span></div>
+  ${netoDesglose}
   <div class="hr"></div>
   ${servResumen ? servResumen + '<div class="hr"></div>' : ''}
   ${fps}
@@ -1989,14 +2037,34 @@ window._imprimirReporteDoctor = function(nombre, g, deuda, deduccion) {
     `<div class="row"><span class="lbl">${s.nombre}${s.cashea?' 🟣':''} x${s.count}</span><span>$${(s.netoDoc||0).toFixed(2)}</span></div>`
   ).join('');
 
-  // ── Formas de pago ──────────────────────────────────────
+  // ── Formas de pago y desglose USD/Bs ───────────────────
   const fp = g.formasPago || {};
+  const tasa2 = parseFloat(window.tasaDolarHoy) || 1;
   const fps = [
     { l:'Dolares', v: fp.dolares }, { l:'Pago Movil', v: fp.movil },
     { l:'Cashea', v: fp.cashea },
     fp.mixto > 0 ? { l:`Mixto  ($${(fp.mixtoUSD||0).toFixed(2)} USD + $${(fp.mixtoBS||0).toFixed(2)} Bs)`, v: fp.mixto } : null,
     { l:'Otro', v: fp.otro },
   ].filter(x=>x&&x.v>0).map(x=>`<div class="row"><span class="lbl">${x.l}</span><span>$${x.v.toFixed(2)}</span></div>`).join('');
+
+  const ventaUSD2 = (fp.dolares||0) + (fp.mixtoUSD||0);
+  const ventaBS2  = (fp.movil||0) + (fp.mixtoBS||0) + (fp.cashea||0) + (fp.otro||0);
+  const porcUSD2  = bruto > 0 ? ventaUSD2 / bruto : 0;
+  const porcBS2   = bruto > 0 ? ventaBS2  / bruto : 0;
+  const netoUSD2  = parseFloat((neto * porcUSD2).toFixed(2));
+  const netoBS2   = parseFloat((neto * porcBS2).toFixed(2));
+  const hayMixto2 = (fp.mixto||0) > 0;
+
+  const netoDesglose2 = (ventaUSD2 > 0 || ventaBS2 > 0) ?
+    `<div class="hr"></div>
+    <div style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:3px 0;">Desglose cobro</div>
+    ${ventaUSD2>0?`<div class="row"><span class="lbl">💵 Cobrado USD</span><span style="color:#1d4ed8;font-weight:900;">$${ventaUSD2.toFixed(2)}</span></div>`:''}
+    ${ventaBS2>0?`<div class="row"><span class="lbl">🪙 Cobrado Bs</span><span style="color:#92400e;font-weight:900;">$${ventaBS2.toFixed(2)} (${(ventaBS2*tasa2).toFixed(0)} Bs)</span></div>`:''}
+    ${hayMixto2?`<div style="font-size:8px;color:#64748b;padding:1px 0;">  Mixto: $${(fp.mixtoUSD||0).toFixed(2)} USD + $${(fp.mixtoBS||0).toFixed(2)} Bs</div>`:''}
+    <div class="hr"></div>
+    <div style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:3px 0;">Neto doctor por moneda</div>
+    ${netoUSD2>0?`<div class="row"><span class="lbl">💵 Dr. en USD</span><span style="color:#1d4ed8;font-size:14px;font-weight:900;">$${netoUSD2.toFixed(2)}</span></div>`:''}
+    ${netoBS2>0?`<div class="row"><span class="lbl">🪙 Dr. en Bs</span><span style="color:#92400e;font-size:14px;font-weight:900;">$${netoBS2.toFixed(2)}<br><span style="font-size:9px;">${(netoBS2*tasa2).toFixed(0)} Bs</span></span></div>`:''}` : '';
 
   const body = `
   <div class="c"><b>DESGLOSE DETALLADO</b></div>
@@ -2005,6 +2073,7 @@ window._imprimirReporteDoctor = function(nombre, g, deuda, deduccion) {
   <div class="hr"></div>
   <div style="font-size:9px;font-weight:900;color:#64748b;text-transform:uppercase;margin:3px 0;">Desglose por consulta</div>
   ${rowsConsultas}
+  ${netoDesglose2}
   ${(deduccion>0||deuda>0)?`<div class="hr"></div>`:''}
   ${deduccion>0?`<div class="row" style="color:#dc2626;font-weight:900;"><span class="lbl">Descuento deuda</span><span>-$${deduccion.toFixed(2)}</span></div><div style="display:flex;justify-content:space-between;padding:4px 0;"><span style="font-size:13px;font-weight:900;">A COBRAR</span><span style="font-size:16px;font-weight:900;">$${Math.max(0,neto-deduccion).toFixed(2)}</span></div>`:''}
   ${deuda>0?`<div class="row" style="color:#dc2626;font-weight:700;"><span class="lbl">⚠️ Deuda pendiente</span><span>$${deuda.toFixed(2)}</span></div>`:''}`;
@@ -2549,9 +2618,14 @@ window.abrirModuloDeudas = async () => {
               '<p style="font-size:14px;font-weight:900;color:' + colorMonto + ';margin:0;">$' + monto.toFixed(2) + '</p>' +
               '<p style="font-size:8px;font-weight:900;color:' + colorMonto + ';margin:0;">' + (pagado ? 'PAGADA' : 'PENDIENTE') + '</p>' +
               (!pagado ?
+                '<div style="display:flex;gap:4px;margin-top:4px;">' +
+                '<button onclick="window._abonarDeudaParcial(\'' + d.id + '\',' + monto + ',\'' + (d.persona||'') + '\')" ' +
+                  'style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:2px 8px;font-size:8px;font-weight:900;cursor:pointer;text-transform:uppercase;">' +
+                  'Abonar</button>' +
                 '<button onclick="window._marcarDeudaPagada(\'' + d.id + '\')" ' +
-                  'style="margin-top:4px;background:#16a34a;color:#fff;border:none;border-radius:6px;padding:2px 8px;font-size:8px;font-weight:900;cursor:pointer;text-transform:uppercase;">' +
-                  'Marcar pagada</button>' : '') +
+                  'style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:2px 8px;font-size:8px;font-weight:900;cursor:pointer;text-transform:uppercase;">' +
+                  'Pagada ✓</button>' +
+                '</div>' : '') +
             '</div>' +
           '</div>';
       });
@@ -2583,6 +2657,39 @@ window.abrirModuloDeudas = async () => {
     });
 
   } catch(e) { console.error(e); alert('Error: ' + e.message); }
+};
+
+window._abonarDeudaParcial = async (idDeuda, montoTotal, nombrePersona) => {
+  const { value: abono, isConfirmed } = await Swal.fire({
+    title: 'Abonar deuda — ' + nombrePersona,
+    html: '<p style="color:#64748b;font-size:13px;margin-bottom:10px;">Deuda: <b style="color:#dc2626;">$' + montoTotal.toFixed(2) + '</b></p>' +
+          '<input id="swal_abono_p" type="number" min="0.01" max="' + montoTotal + '" step="0.01" placeholder="Monto a abonar ($)" ' +
+          'style="width:100%;padding:10px;border:2px solid #e2e8f0;border-radius:8px;font-size:16px;font-weight:700;text-align:center;">',
+    showCancelButton: true,
+    confirmButtonText: '✅ Descontar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#16a34a',
+    preConfirm: () => {
+      const v = parseFloat(document.getElementById('swal_abono_p').value);
+      if (!v || v <= 0) { Swal.showValidationMessage('Ingresa un monto mayor a $0'); return false; }
+      if (v > montoTotal + 0.001) { Swal.showValidationMessage('Máximo: $' + montoTotal.toFixed(2)); return false; }
+      return v;
+    }
+  });
+  if (!isConfirmed || !abono) return;
+  try {
+    if (abono >= montoTotal - 0.001) {
+      await updateDoc(doc(db, 'deudas', idDeuda), { estado: 'pagado', montoPagado: montoTotal, fechaPago: serverTimestamp() });
+    } else {
+      await updateDoc(doc(db, 'deudas', idDeuda), { monto: parseFloat((montoTotal - abono).toFixed(2)) });
+    }
+    const resto = Math.max(0, montoTotal - abono);
+    await Swal.fire({ icon:'success', title:'Abono registrado',
+      html: '<p><b>$' + abono.toFixed(2) + '</b> descontados.</p>' +
+            (resto > 0 ? '<p style="color:#dc2626;">Restante: <b>$' + resto.toFixed(2) + '</b></p>' : '<p style="color:#16a34a;font-weight:900;">¡Deuda saldada!</p>'),
+      timer: 2000, showConfirmButton: false });
+    window.abrirModuloDeudas();
+  } catch(e) { Swal.fire({ icon:'error', title:'Error', text: e.message }); }
 };
 
 window._marcarDeudaPagada = async (idDeuda) => {

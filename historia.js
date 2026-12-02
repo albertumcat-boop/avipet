@@ -485,6 +485,16 @@ window.insertarServicio = async (v) => {
         `<span style="font-size:11px;font-weight:900;color:#1e293b;">${nombre}${esGuardia?' <span style=\'font-size:9px;color:#64748b;font-weight:400\'>(guardia)</span>':''}</span>` +
         `</label>`;
     }).join('');
+    // Leer config de cirugía guardada en Ajustes → Servicios
+    let _cirIvaDefault = 16, _cirPorcDefault = 40;
+    try {
+      const _cirConf = await getDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'));
+      if (_cirConf.exists()) {
+        const _cd = _cirConf.data();
+        if (_cd.alicuotaIVA != null) _cirIvaDefault = parseFloat(_cd.alicuotaIVA);
+        if (_cd.porcDoc      != null) _cirPorcDefault = parseFloat(_cd.porcDoc);
+      }
+    } catch(e) {}
     const resCir = await Swal.fire({
       title: '🔪 Cirugía',
       width: 520,
@@ -500,9 +510,9 @@ window.insertarServicio = async (v) => {
             '<div style="width:120px;">' +
               '<label style="font-size:10px;font-weight:900;color:#475569;text-transform:uppercase;display:block;margin-bottom:4px;">IVA</label>' +
               '<select id="sw_cir_iva" style="width:100%;border:2px solid #e2e8f0;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;outline:none;background:#fff;" onchange="_recalcCirModal()">' +
-                '<option value="0">0% Exento</option>' +
-                '<option value="8">8%</option>' +
-                '<option value="16" selected>16%</option>' +
+                '<option value="0"'+(_cirIvaDefault===0?' selected':'')+'>0% Exento</option>' +
+                '<option value="8"'+(_cirIvaDefault===8?' selected':'')+'>8%</option>' +
+                '<option value="16"'+(_cirIvaDefault===16?' selected':'')+'>16%</option>' +
               '</select>' +
             '</div>' +
           '</div>' +
@@ -2533,17 +2543,92 @@ window.filtrarTablaMedicamentos = () => {
   });
 };
 
+// --- CONFIGURAR IVA / % DOC DE CIRUGÍA PERSONALIZADA -----
+window.configurarIVACirugia = async () => {
+  const snap = await getDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'));
+  const d = snap.exists() ? snap.data() : {};
+  const ivaActual  = d.alicuotaIVA != null ? d.alicuotaIVA : 16;
+  const porcActual = d.porcDoc != null ? d.porcDoc : 40;
+
+  const res = await Swal.fire({
+    title: '🔪 Cirugía — Config. por defecto',
+    html:
+      '<div style="text-align:left;display:flex;flex-direction:column;gap:14px;">' +
+        '<div>' +
+          '<label style="font-size:9px;font-weight:900;color:#64748b;text-transform:uppercase;display:block;margin-bottom:6px;">IVA por defecto</label>' +
+          '<select id="cir_cfg_iva" style="width:100%;border:2px solid #e2e8f0;border-radius:10px;padding:10px;font-size:14px;font-weight:900;outline:none;background:#fff;">' +
+            '<option value="0"'+(ivaActual===0?' selected':'')+'>0% — Exento</option>' +
+            '<option value="8"'+(ivaActual===8?' selected':'')+'>8%</option>' +
+            '<option value="16"'+(ivaActual===16?' selected':'')+'>16%</option>' +
+          '</select>' +
+        '</div>' +
+        '<div>' +
+          '<label style="font-size:9px;font-weight:900;color:#64748b;text-transform:uppercase;display:block;margin-bottom:6px;">% Doctor (por defecto en modal)</label>' +
+          '<input id="cir_cfg_porc" type="number" step="0.5" min="0" max="100" value="'+porcActual+'" style="width:100%;border:2px solid #e2e8f0;border-radius:10px;padding:10px;font-size:18px;font-weight:900;outline:none;">' +
+        '</div>' +
+        '<p style="font-size:10px;color:#64748b;background:#f8fafc;border-radius:8px;padding:8px;">Estos valores se pre-cargan cuando abres el modal de Cirugía Personalizada desde Historia Clínica.</p>' +
+      '</div>',
+    showCancelButton: true,
+    confirmButtonText: 'Guardar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#2563eb',
+    preConfirm: () => {
+      const iva  = parseFloat(document.getElementById('cir_cfg_iva')?.value)  || 0;
+      const porc = parseFloat(document.getElementById('cir_cfg_porc')?.value) || 40;
+      return { iva, porc };
+    }
+  });
+  if (!res.isConfirmed) return;
+  try {
+    await setDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'), {
+      alicuotaIVA: res.value.iva,
+      porcDoc:     res.value.porc,
+      categoria:   'CIRUGÍAS',
+      esCirugiaEspecial: true,
+      activo: true,
+    }, { merge: true });
+    await window.renderizarTablaMaestra();
+    Swal.fire({ icon:'success', title:'Config. guardada', html:'IVA: <b>'+res.value.iva+'%</b> · % Doc: <b>'+res.value.porc+'%</b>', timer:2000, showConfirmButton:false });
+  } catch(e) { Swal.fire({ icon:'error', title:'Error', text:e.message }); }
+};
+
 window.renderizarTablaMaestra = async () => {
   const cont = document.getElementById('tablaServiciosMaestro');
   if (!cont) return;
   cont.innerHTML = '<p class="text-center text-[9px] animate-pulse text-blue-500 font-black uppercase italic py-4">Cargando...</p>';
   try {
     const snap = await getDocs(collection(db, "servicios_maestro"));
-    if (snap.empty) { cont.innerHTML = '<p class="text-center text-slate-400 text-[9px] italic py-4">Sin servicios.</p>'; return; }
+    // Tarjeta especial de Cirugía (antes de los servicios normales)
+    const _cirSnap = await getDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'));
+    const _cirData = _cirSnap.exists() ? _cirSnap.data() : {};
+    const _cirIva  = _cirData.alicuotaIVA != null ? _cirData.alicuotaIVA : 16;
+    const _cirPorc = _cirData.porcDoc != null ? _cirData.porcDoc : 40;
+    const _cirCard = document.createElement('div');
+    _cirCard.style.cssText = 'background:#eff6ff;border:2px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:16px;';
+    _cirCard.innerHTML =
+      '<p style="font-size:9px;font-weight:900;color:#1d4ed8;text-transform:uppercase;margin:0 0 6px 0;">🔪 Cirugía Personalizada — Parámetros por defecto</p>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">' +
+        '<div style="background:#fff;border-radius:8px;padding:6px 10px;">' +
+          '<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 2px 0;">Precio $</p>' +
+          '<p style="font-size:12px;font-weight:900;color:#64748b;margin:0;font-style:italic;">Variable</p></div>' +
+        '<div style="background:#fff;border-radius:8px;padding:6px 10px;">' +
+          '<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 2px 0;">IVA Default</p>' +
+          '<p style="font-size:14px;font-weight:900;color:#1d4ed8;margin:0;">'+_cirIva+'%</p></div>' +
+        '<div style="background:#fff;border-radius:8px;padding:6px 10px;">' +
+          '<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 2px 0;">% Doctor</p>' +
+          '<p style="font-size:14px;font-weight:900;color:#2563eb;margin:0;">'+_cirPorc+'%</p></div>' +
+      '</div>' +
+      '<button onclick="window.configurarIVACirugia()" style="width:100%;padding:8px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:9px;font-weight:900;cursor:pointer;text-transform:uppercase;">⚙️ Configurar IVA y % Doctor</button>';
+    if (snap.empty) {
+      cont.innerHTML = '';
+      cont.appendChild(_cirCard);
+      return;
+    }
     const servicios = [];
-    snap.forEach(d => servicios.push({ id: d.id, ...d.data() }));
+    snap.forEach(d => { if (d.id !== 'CIRUGÍA PERSONALIZADA') servicios.push({ id: d.id, ...d.data() }); });
     servicios.sort((a,b) => (a.categoria||'').localeCompare(b.categoria||'') || a.id.localeCompare(b.id));
     cont.innerHTML = '';
+    cont.appendChild(_cirCard);
     // Agrupar por categoria
     const grupos = {};
     servicios.forEach(r => { const c = r.categoria||'OTROS'; if(!grupos[c]) grupos[c]=[]; grupos[c].push(r); });
