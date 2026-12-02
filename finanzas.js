@@ -928,6 +928,11 @@ window.mostrarDashboardPelu = async () => {
     ayuUSD = parseFloat((pagoAyu1Real * porcUSD).toFixed(2));
     ayuBS  = parseFloat((pagoAyu1Real * (1 - porcUSD)).toFixed(2));
 
+    // ── Resumen semanal directo (el dashboard de tarjetas fue reemplazado) ──
+    listaDiv.innerHTML = '';
+    await window.verResumenSemanalPelu();
+    return;
+
     // ── SECCIÓN 1: Bruto + desglose global ──────────────────────────────────
     const fila1 = document.createElement('div');
     fila1.style.cssText = 'margin-bottom:8px;';
