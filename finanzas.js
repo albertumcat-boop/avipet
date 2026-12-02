@@ -690,11 +690,198 @@ window.mostrarDashboardVet = async () => {
       '<button onclick="window.guardarResumenDelDia()" style="background:#1d4ed8;color:#fff;border:none;border-radius:10px;padding:10px;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;">Guardar en Nube</button>';
     contenedor.appendChild(acciones);
 
+    // ── Gráficos históricos ──────────────────────────────
+    _renderGraficosVet(contenedor);
+
     listaDiv.appendChild(contenedor);
   } catch(e) {
     listaDiv.innerHTML = '<p style="color:#dc2626;font-weight:900;text-align:center;padding:16px;">Error: '+e.message+'</p>';
   }
 };
+
+// ─── GRÁFICOS VETERINARIA ─────────────────────────────────
+async function _renderGraficosVet(contenedor) {
+  try {
+    const snap = await getDocs(collection(db, 'consultas'));
+    const porMes = {}; // 'YYYY-MM' → { bruto, neto, atenciones }
+    const porDoc = {}; // nombreDoc → { bruto, atenciones }
+    snap.forEach(function(d) {
+      const r = d.data();
+      if (r.vacunaPagadaAnteriormente || r.esMuestra) return;
+      // Fecha
+      let mes = null;
+      if (r.fecha && r.fecha.seconds) {
+        const dt = new Date(r.fecha.seconds * 1000);
+        mes = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
+      } else if (r.fechaSimple) {
+        const p = r.fechaSimple.split('/');
+        if (p.length === 3) mes = p[2] + '-' + p[1].padStart(2,'0');
+      }
+      if (!mes) return;
+      const v = parseFloat(r.montoVenta||0);
+      const ins = parseFloat(r.montoInsumos||0);
+      if (!porMes[mes]) porMes[mes] = { bruto:0, neto:0, atenciones:0 };
+      porMes[mes].bruto += v;
+      porMes[mes].neto  += v - ins;
+      porMes[mes].atenciones++;
+      // Por doctor
+      const nd = (r.doctor||'Sin doctor').trim();
+      if (!porDoc[nd]) porDoc[nd] = { bruto:0, atenciones:0 };
+      porDoc[nd].bruto += v;
+      porDoc[nd].atenciones++;
+    });
+
+    const meses = Object.keys(porMes).sort().slice(-12);
+    const labels = meses.map(function(m){ const p=m.split('-'); const mn=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']; return mn[parseInt(p[1])]+' '+p[0].slice(2); });
+    const valoresBruto = meses.map(m => porMes[m].bruto);
+    const valoresNeto  = meses.map(m => porMes[m].neto);
+    const maxVal = Math.max(...valoresBruto, 1);
+
+    // Docs top 8
+    const docsOrdenados = Object.entries(porDoc).sort((a,b) => b[1].bruto - a[1].bruto).slice(0,8);
+    const maxDoc = Math.max(...docsOrdenados.map(d => d[1].bruto), 1);
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'margin-top:18px;border-top:2px solid #e2e8f0;padding-top:14px;background:#eff6ff;border-radius:14px;padding:14px;';
+
+    const headerH = document.createElement('p');
+    headerH.style.cssText = 'font-size:9px;font-weight:900;color:#64748b;text-transform:uppercase;margin:0 0 10px 0;letter-spacing:.05em;';
+    headerH.textContent = '📊 Histórico';
+    wrap.appendChild(headerH);
+
+    // ── Gráfico meses ──
+    const tituloMes = document.createElement('p');
+    tituloMes.style.cssText = 'font-size:9px;font-weight:900;color:#1e293b;margin:0 0 6px 0;text-transform:uppercase;';
+    tituloMes.textContent = 'Ingresos por mes (últimos 12)';
+    wrap.appendChild(tituloMes);
+
+    const chartMes = document.createElement('div');
+    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:4px;height:100px;padding:0 2px;';
+    meses.forEach(function(mes, i) {
+      const pct = valoresBruto[i] / maxVal;
+      const pctN = valoresNeto[i] / maxVal;
+      const col = document.createElement('div');
+      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;';
+      col.innerHTML =
+        '<div style="width:100%;position:relative;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
+          '<div title="Bruto $'+valoresBruto[i].toFixed(2)+'" style="flex:1;background:#1d4ed8;border-radius:3px 3px 0 0;height:'+Math.max(2,Math.round(pct*68))+'px;"></div>' +
+          '<div title="Neto $'+valoresNeto[i].toFixed(2)+'" style="flex:1;background:#93c5fd;border-radius:3px 3px 0 0;height:'+Math.max(1,Math.round(pctN*68))+'px;"></div>' +
+        '</div>' +
+        '<span style="font-size:7px;color:#94a3b8;font-weight:700;white-space:nowrap;writing-mode:vertical-rl;transform:rotate(180deg);height:28px;overflow:hidden;">'+labels[i]+'</span>';
+      chartMes.appendChild(col);
+    });
+    wrap.appendChild(chartMes);
+
+    // Leyenda meses
+    const leyMes = document.createElement('div');
+    leyMes.style.cssText = 'display:flex;gap:12px;margin:6px 0 14px 0;';
+    leyMes.innerHTML =
+      '<span style="font-size:8px;color:#1d4ed8;font-weight:900;">▮ Bruto</span>' +
+      '<span style="font-size:8px;color:#93c5fd;font-weight:900;">▮ Neto</span>';
+    wrap.appendChild(leyMes);
+
+    // Mes estrella vet
+    const idxMaxV = valoresBruto.indexOf(Math.max(...valoresBruto));
+    const mejorMesV = document.createElement('p');
+    mejorMesV.style.cssText = 'font-size:8px;color:#94a3b8;margin:0 0 12px 0;';
+    mejorMesV.innerHTML = '🏆 Mejor mes: <b style="color:#1d4ed8;">'+labels[idxMaxV]+'</b> — $'+valoresBruto[idxMaxV].toFixed(2);
+    wrap.appendChild(mejorMesV);
+
+    // ── Gráfico doctores ──
+    const titDoc = document.createElement('p');
+    titDoc.style.cssText = 'font-size:9px;font-weight:900;color:#1e293b;margin:0 0 6px 0;text-transform:uppercase;';
+    titDoc.textContent = 'Top doctores (ingresos históricos)';
+    wrap.appendChild(titDoc);
+
+    docsOrdenados.forEach(function(entry) {
+      const nombre = entry[0];
+      const data   = entry[1];
+      const pct    = data.bruto / maxDoc;
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:5px;';
+      row.innerHTML =
+        '<span style="font-size:9px;font-weight:900;color:#1e293b;width:72px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+nombre+'</span>' +
+        '<div style="flex:1;background:#e2e8f0;border-radius:4px;height:14px;overflow:hidden;">' +
+          '<div style="background:#1d4ed8;height:100%;border-radius:4px;width:'+Math.round(pct*100)+'%;"></div>' +
+        '</div>' +
+        '<span style="font-size:9px;font-weight:900;color:#1d4ed8;width:48px;text-align:right;font-family:monospace;">$'+data.bruto.toFixed(0)+'</span>' +
+        '<span style="font-size:8px;color:#94a3b8;width:32px;text-align:right;">x'+data.atenciones+'</span>';
+      wrap.appendChild(row);
+    });
+
+    contenedor.appendChild(wrap);
+  } catch(e) { console.warn('[Charts VET]', e.message); }
+}
+
+// ─── GRÁFICOS PELUQUERÍA ──────────────────────────────────
+async function _renderGraficosPelu(contenedor) {
+  try {
+    const snap = await getDocs(collection(db, 'servicios_estetica'));
+    const porMes = {}; // 'YYYY-MM' → { bruto, neto }
+    snap.forEach(function(d) {
+      const r = d.data();
+      let mes = null;
+      if (r.fecha && r.fecha.seconds) {
+        const dt = new Date(r.fecha.seconds * 1000);
+        mes = dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0');
+      } else if (r.fechaSimple) {
+        const p = r.fechaSimple.split('/');
+        if (p.length === 3) mes = p[2] + '-' + p[1].padStart(2,'0');
+      }
+      if (!mes) return;
+      const v = parseFloat(r.precioTotal||0);
+      const n = parseFloat(r.ingresoAvipet||0);
+      if (!porMes[mes]) porMes[mes] = { bruto:0, neto:0, servicios:0 };
+      porMes[mes].bruto += v;
+      porMes[mes].neto  += n;
+      porMes[mes].servicios++;
+    });
+
+    const meses = Object.keys(porMes).sort().slice(-12);
+    if (!meses.length) return;
+    const labels = meses.map(function(m){ const p=m.split('-'); const mn=['','Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']; return mn[parseInt(p[1])]+' '+p[0].slice(2); });
+    const valoresBruto = meses.map(m => porMes[m].bruto);
+    const valoresNeto  = meses.map(m => porMes[m].neto);
+    const maxVal = Math.max(...valoresBruto, 1);
+
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'padding:16px 12px;background:#faf5ff;border-radius:14px;margin:10px 0;';
+    wrap.innerHTML = '<p style="font-size:9px;font-weight:900;color:#7c3aed;text-transform:uppercase;margin:0 0 8px 0;letter-spacing:.05em;">📊 Histórico Peluquería — Ingresos por mes</p>';
+
+    const chartMes = document.createElement('div');
+    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:4px;height:80px;padding:0 2px;';
+    meses.forEach(function(mes, i) {
+      const pct  = valoresBruto[i] / maxVal;
+      const pctN = valoresNeto[i]  / maxVal;
+      const col = document.createElement('div');
+      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;';
+      col.innerHTML =
+        '<div style="width:100%;position:relative;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
+          '<div title="Bruto $'+valoresBruto[i].toFixed(2)+'" style="flex:1;background:#7c3aed;border-radius:3px 3px 0 0;height:'+Math.max(2,Math.round(pct*68))+'px;"></div>' +
+          '<div title="Neto Avipet $'+valoresNeto[i].toFixed(2)+'" style="flex:1;background:#c4b5fd;border-radius:3px 3px 0 0;height:'+Math.max(1,Math.round(pctN*68))+'px;"></div>' +
+        '</div>' +
+        '<span style="font-size:7px;color:#94a3b8;font-weight:700;white-space:nowrap;writing-mode:vertical-rl;transform:rotate(180deg);height:28px;overflow:hidden;">'+labels[i]+'</span>';
+      chartMes.appendChild(col);
+    });
+    wrap.appendChild(chartMes);
+
+    const leyPelu = document.createElement('div');
+    leyPelu.style.cssText = 'display:flex;gap:12px;margin-top:6px;';
+    leyPelu.innerHTML =
+      '<span style="font-size:8px;color:#7c3aed;font-weight:900;">▮ Bruto</span>' +
+      '<span style="font-size:8px;color:#c4b5fd;font-weight:900;">▮ Neto Avipet</span>';
+    wrap.appendChild(leyPelu);
+
+    // Mes estrella
+    const idxMax = valoresBruto.indexOf(Math.max(...valoresBruto));
+    const mejorMesP = document.createElement('p');
+    mejorMesP.style.cssText = 'font-size:8px;color:#94a3b8;margin:6px 0 0 0;';
+    mejorMesP.innerHTML = '🏆 Mejor mes: <b style="color:#7c3aed;">'+labels[idxMax]+'</b> — $'+valoresBruto[idxMax].toFixed(2);
+    wrap.appendChild(mejorMesP);
+
+    contenedor.appendChild(wrap);
+  } catch(e) { console.warn('[Charts PELU]', e.message); }
+}
 
 // ─── DESCARGAR REPORTE TXT ───────────────────────────────
 window.descargarReporte = () => {
@@ -844,6 +1031,12 @@ window.guardarResumenDelDia = async () => {
 window.mostrarDashboardPelu = async () => {
   _tabFinanzas = 'peluqueria';
   window.verResumenSemanalPelu && window.verResumenSemanalPelu();
+  // Renderizar gráficos históricos en listaDiv (debajo del Swal)
+  const listaDiv = document.getElementById('listaReporte');
+  if (listaDiv) {
+    listaDiv.innerHTML = '';
+    _renderGraficosPelu(listaDiv);
+  }
   return;
   // — código del dashboard anterior sigue abajo (no se ejecuta) —
   const listaDiv = document.getElementById('listaReporte');
