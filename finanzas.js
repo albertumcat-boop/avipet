@@ -1031,12 +1031,9 @@ window.guardarResumenDelDia = async () => {
 window.mostrarDashboardPelu = async () => {
   _tabFinanzas = 'peluqueria';
   window.verResumenSemanalPelu && window.verResumenSemanalPelu();
-  // Renderizar gráficos históricos en listaDiv (debajo del Swal)
-  const listaDiv = document.getElementById('listaReporte');
-  if (listaDiv) {
-    listaDiv.innerHTML = '';
-    _renderGraficosPelu(listaDiv);
-  }
+  // Renderizar gráficos históricos debajo del Swal
+  const _grafDiv = document.getElementById('listaReporte');
+  if (_grafDiv) { _grafDiv.innerHTML = ''; _renderGraficosPelu(_grafDiv); }
   return;
   // — código del dashboard anterior sigue abajo (no se ejecuta) —
   const listaDiv = document.getElementById('listaReporte');
