@@ -468,7 +468,7 @@ window.mostrarDashboardVet = async () => {
       cabDoc.innerHTML =
         '<div>' +
           '<p style="font-size:12px;font-weight:900;color:'+col.color+';margin:0;text-transform:uppercase;">🩺 '+nombreDoc+'</p>' +
-          '<p style="font-size:9px;color:#64748b;margin:2px 0 0 0;">'+g.consultas.length+' atención'+(g.consultas.length!==1?'es':'')+' · '+_labelPeriodo()+'</p>' +
+          '<p style="font-size:9px;color:#64748b;margin:2px 0 0 0;">'+(g._soloEquipo ? '🔪 Cirugía en equipo' : g.consultas.length+' atención'+(g.consultas.length!==1?'es':''))+' · '+_labelPeriodo()+'</p>' +
         '</div>' +
         '<div style="text-align:right;">' +
           '<p style="font-size:9px;font-weight:900;color:#64748b;margin:0;text-transform:uppercase;">Dr. Neto</p>' +

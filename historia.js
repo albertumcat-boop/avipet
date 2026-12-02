@@ -442,7 +442,13 @@ window.insertarServicio = async (v) => {
       });
       const insTotal = ins15 + insAdicTotal;
       const precioConCargos = precio + cargosTotal;
-      const ivaTotal = aliq > 0 ? (precioConCargos - precioConCargos / (1 + aliq / 100)) : 0;
+      // Base IVA: vacío = todo el monto; con un monto, el IVA sale solo de ese monto y el resto es exento
+      const baseEl = document.getElementById('sw_cir_base_iva');
+      if (baseEl) baseEl.placeholder = precioConCargos > 0 ? 'Total ' + precioConCargos.toFixed(2) : 'Total';
+      const baseTxt = (baseEl?.value || '').trim();
+      const baseIva = baseTxt === '' ? precioConCargos : Math.min(Math.max(parseFloat(baseTxt) || 0, 0), precioConCargos);
+      const exentoCir = precioConCargos - baseIva;
+      const ivaTotal = aliq > 0 ? (baseIva - baseIva / (1 + aliq / 100)) : 0;
       // Cashea se determina al guardar según formaPago — no se calcula aquí
       const baseNeta = precioConCargos - ivaTotal - insTotal;
       const netoParticipante = baseNeta * porcDoc / 100;
@@ -460,7 +466,7 @@ window.insertarServicio = async (v) => {
           bd.innerHTML =
             `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;"><span>Precio cirugía</span><span style="font-weight:900;">$${precio.toFixed(2)}</span></div>` +
             (cargosTotal > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;color:#059669;"><span>+ Cargos adicionales</span><span style="font-weight:900;">+$${cargosTotal.toFixed(2)}</span></div>` : '') +
-            (aliq > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;color:#dc2626;"><span>− IVA (${aliq}%)</span><span style="font-weight:900;">−$${ivaTotal.toFixed(2)}</span></div>` : '') +
+            (aliq > 0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;color:#dc2626;"><span>− IVA (${aliq}% sobre $${baseIva.toFixed(2)}${exentoCir > 0.005 ? ' · exento $' + exentoCir.toFixed(2) : ''})</span><span style="font-weight:900;">−$${ivaTotal.toFixed(2)}</span></div>` : '') +
             `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;color:#dc2626;"><span>− Insumos (15%${hemaCheck>0?' + Hematología $10':''}${insAdicTotal-hemaCheck > 0 ? ' + $'+(insAdicTotal-hemaCheck).toFixed(2) : ''})</span><span style="font-weight:900;">−$${insTotal.toFixed(2)}</span></div>` +
             `<div style="display:flex;justify-content:space-between;padding:3px 0;font-size:11px;font-weight:700;color:#1e293b;border-top:1px solid #e2e8f0;margin-top:3px;"><span>Base neta a repartir</span><span>$${baseNeta.toFixed(2)}</span></div>` +
             `<div style="font-size:10px;color:#64748b;padding:4px 0 2px 0;font-weight:700;">${partes} partes (${porcDoc.toFixed(1)}% c/u):</div>` +
@@ -486,13 +492,14 @@ window.insertarServicio = async (v) => {
         `</label>`;
     }).join('');
     // Leer config de cirugía guardada en Ajustes → Servicios
-    let _cirIvaDefault = 16, _cirPorcDefault = 40;
+    let _cirIvaDefault = 16, _cirPorcDefault = 40, _cirBaseMontoDefault = null;
     try {
       const _cirConf = await getDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'));
       if (_cirConf.exists()) {
         const _cd = _cirConf.data();
         if (_cd.alicuotaIVA != null) _cirIvaDefault = parseFloat(_cd.alicuotaIVA);
         if (_cd.porcDoc      != null) _cirPorcDefault = parseFloat(_cd.porcDoc);
+        if (_cd.modoBaseIVA === 'monto' && _cd.montoBaseIVA != null) _cirBaseMontoDefault = parseFloat(_cd.montoBaseIVA);
       }
     } catch(e) {}
     const resCir = await Swal.fire({
@@ -514,6 +521,10 @@ window.insertarServicio = async (v) => {
                 '<option value="8"'+(_cirIvaDefault===8?' selected':'')+'>8%</option>' +
                 '<option value="16"'+(_cirIvaDefault===16?' selected':'')+'>16%</option>' +
               '</select>' +
+            '</div>' +
+            '<div style="width:120px;">' +
+              '<label style="font-size:10px;font-weight:900;color:#1d4ed8;text-transform:uppercase;display:block;margin-bottom:4px;" title="Parte del precio sujeta a IVA. El resto es exento. Vacío = todo el monto.">Base IVA ($)</label>' +
+              '<input id="sw_cir_base_iva" type="number" step="0.50" min="0" value="'+(_cirBaseMontoDefault != null ? _cirBaseMontoDefault : '')+'" style="width:100%;border:2px solid #bfdbfe;border-radius:10px;padding:10px 8px;font-size:14px;font-weight:900;outline:none;box-sizing:border-box;" placeholder="Total" oninput="_recalcCirModal()">' +
             '</div>' +
           '</div>' +
           '<div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-bottom:8px;">' +
@@ -562,8 +573,8 @@ window.insertarServicio = async (v) => {
           const div = document.createElement('div');
           div.className = 'sw_cir_inv_row';
           div.style.cssText = 'display:flex;align-items:center;gap:6px;margin-bottom:6px;';
-          div.innerHTML = `<input type="checkbox" class="sw_cir_doc_check" value="" style="width:15px;height:15px;accent-color:#1d4ed8;" onchange="_recalcCirModal()">` +
-            `<input type="text" class="sw_cir_inv_nombre" placeholder="Nombre del doctor invitado" style="flex:1;border:2px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;outline:none;" oninput="this.previousElementSibling.value=this.value;_recalcCirModal()">` +
+          div.innerHTML = `<input type="checkbox" class="sw_cir_doc_check" value="" checked style="width:15px;height:15px;accent-color:#1d4ed8;" onchange="_recalcCirModal()">` +
+            `<input type="text" class="sw_cir_inv_nombre" placeholder="Nombre del doctor invitado" style="flex:1;border:2px solid #e2e8f0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:700;outline:none;" oninput="this.previousElementSibling.value=this.value.trim()||'Doctor invitado';_recalcCirModal()">` +
             `<button type="button" onclick="this.parentElement.remove();_recalcCirModal()" style="color:#ef4444;background:none;border:none;cursor:pointer;font-size:14px;font-weight:900;">×</button>`;
           cont.appendChild(div);
         };
@@ -599,7 +610,8 @@ window.insertarServicio = async (v) => {
         if (precio <= 0) { Swal.showValidationMessage('Ingresa un precio mayor a 0'); return false; }
         const doctoresEquipo = [];
         document.querySelectorAll('.sw_cir_doc_check:checked').forEach(ch => {
-          if (ch.value) doctoresEquipo.push(ch.value);
+          const val = ch.value.trim() || (ch.nextElementSibling?.value?.trim()) || '';
+          if (val) doctoresEquipo.push(val);
         });
         if (!doctoresEquipo.length) { Swal.showValidationMessage('Debe haber al menos un doctor'); return false; }
         const insumosAdicionales = [];
@@ -616,7 +628,10 @@ window.insertarServicio = async (v) => {
         });
         const hematologia = document.getElementById('sw_cir_hema')?.checked || false;
         if (hematologia) insumosAdicionales.unshift({ nombre: 'Hematología', costo: 10 });
-        return { tipo, precio, alicuotaIVA, doctoresEquipo, insumosAdicionales, cargosAdicionales, hematologia };
+        // Base IVA: null = todo el monto (precio + cargos)
+        const baseTxt = (document.getElementById('sw_cir_base_iva')?.value || '').trim();
+        const baseIVA = baseTxt === '' ? null : Math.max(0, parseFloat(baseTxt) || 0);
+        return { tipo, precio, alicuotaIVA, baseIVA, doctoresEquipo, insumosAdicionales, cargosAdicionales, hematologia };
       }
     });
     if (resCir.isDismissed) { document.getElementById('selectorServicios').value = ''; window._cirugiaEquipo = null; return; }
@@ -632,13 +647,15 @@ window.insertarServicio = async (v) => {
     const _ins15 = parseFloat((_precioBase * 0.15).toFixed(2));
     const _insAdicTotal = _cirVal.insumosAdicionales.reduce((s, i) => s + i.costo, 0);
     const _insTotal = parseFloat((_ins15 + _insAdicTotal).toFixed(2));
-    const _ivaTotal = _aliq > 0 ? parseFloat((precioFinal - precioFinal / (1 + _aliq / 100)).toFixed(2)) : 0;
+    // Base sujeta a IVA (el resto del precio es exento); por defecto todo el monto con cargos
+    const _baseIVA = _cirVal.baseIVA == null ? precioFinal : Math.min(_cirVal.baseIVA, precioFinal);
+    const _ivaTotal = _aliq > 0 ? parseFloat((_baseIVA - _baseIVA / (1 + _aliq / 100)).toFixed(2)) : 0;
     // Cashea se aplica según formaPago al guardar, no aquí
     const _baseNeta = parseFloat((precioFinal - _ivaTotal - _insTotal).toFixed(2));
     const _netoPorParticipante = parseFloat((_baseNeta / _partes).toFixed(2));
-    // Globals para la fila del servicio
+    // Globals para la fila del servicio (finanzas y buscador leen montoBaseIVA de aquí)
     window._servicioAlicuotaIVA = _aliq;
-    window._servicioBaseIVA = _precioBase;
+    window._servicioBaseIVA = parseFloat(_baseIVA.toFixed(2));
     // Insumos para agregar automáticamente a la tabla
     window._cirugiaInsumosExtra = [
       { nombre: 'Insumos base 15%', costo: _ins15, bloqueado: true },
@@ -651,6 +668,7 @@ window.insertarServicio = async (v) => {
         precio: precioFinal,
         precioBase: _precioBase,
         alicuotaIVA: _aliq,
+        montoBaseIVA: parseFloat(_baseIVA.toFixed(2)),
         ivaTotal: _ivaTotal,
         insumos15: _ins15,
         hematologia: _cirVal.hematologia || false,
@@ -2549,6 +2567,9 @@ window.configurarIVACirugia = async () => {
   const d = snap.exists() ? snap.data() : {};
   const ivaActual  = d.alicuotaIVA != null ? d.alicuotaIVA : 16;
   const porcActual = d.porcDoc != null ? d.porcDoc : 40;
+  // Base IVA: 'total' = IVA sobre todo el precio; 'monto' = IVA solo sobre un monto fijo, el resto exento
+  const modoBaseActual  = d.modoBaseIVA === 'monto' ? 'monto' : 'total';
+  const montoBaseActual = d.montoBaseIVA != null ? d.montoBaseIVA : '';
 
   const res = await Swal.fire({
     title: '🔪 Cirugía — Config. por defecto',
@@ -2563,6 +2584,17 @@ window.configurarIVACirugia = async () => {
           '</select>' +
         '</div>' +
         '<div>' +
+          '<label style="font-size:9px;font-weight:900;color:#1d4ed8;text-transform:uppercase;display:block;margin-bottom:6px;" title="Parte del precio sujeta a IVA. El resto es exento (medicina).">Cobrar IVA sobre</label>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+            '<select id="cir_cfg_modo_base" onchange="document.getElementById(\'cir_cfg_base_iva\').style.display=this.value===\'monto\'?\'block\':\'none\'" style="width:100%;border:2px solid #bfdbfe;border-radius:10px;padding:10px;font-size:13px;font-weight:900;outline:none;background:#fff;">' +
+              '<option value="total"'+(modoBaseActual==='total'?' selected':'')+'>Todo el monto</option>' +
+              '<option value="monto"'+(modoBaseActual==='monto'?' selected':'')+'>Un monto específico</option>' +
+            '</select>' +
+            '<input id="cir_cfg_base_iva" type="number" step="0.50" min="0" value="'+montoBaseActual+'" placeholder="Base IVA ($)" style="display:'+(modoBaseActual==='monto'?'block':'none')+';width:100%;border:2px solid #bfdbfe;border-radius:10px;padding:10px;font-size:16px;font-weight:900;outline:none;box-sizing:border-box;">' +
+          '</div>' +
+          '<p style="font-size:9px;color:#64748b;margin:4px 0 0 0;">Con “monto específico”, el IVA sale solo de ese monto y el resto del precio queda exento. Se puede cambiar en cada cirugía.</p>' +
+        '</div>' +
+        '<div>' +
           '<label style="font-size:9px;font-weight:900;color:#64748b;text-transform:uppercase;display:block;margin-bottom:6px;">% Doctor (por defecto en modal)</label>' +
           '<input id="cir_cfg_porc" type="number" step="0.5" min="0" max="100" value="'+porcActual+'" style="width:100%;border:2px solid #e2e8f0;border-radius:10px;padding:10px;font-size:18px;font-weight:900;outline:none;">' +
         '</div>' +
@@ -2575,7 +2607,10 @@ window.configurarIVACirugia = async () => {
     preConfirm: () => {
       const iva  = parseFloat(document.getElementById('cir_cfg_iva')?.value)  || 0;
       const porc = parseFloat(document.getElementById('cir_cfg_porc')?.value) || 40;
-      return { iva, porc };
+      const modoBase = document.getElementById('cir_cfg_modo_base')?.value === 'monto' ? 'monto' : 'total';
+      const montoBase = parseFloat(document.getElementById('cir_cfg_base_iva')?.value);
+      if (modoBase === 'monto' && !(montoBase >= 0)) { Swal.showValidationMessage('Escribe el monto base del IVA'); return false; }
+      return { iva, porc, modoBase, montoBase: modoBase === 'monto' ? montoBase : null };
     }
   });
   if (!res.isConfirmed) return;
@@ -2583,12 +2618,14 @@ window.configurarIVACirugia = async () => {
     await setDoc(doc(db, 'servicios_maestro', 'CIRUGÍA PERSONALIZADA'), {
       alicuotaIVA: res.value.iva,
       porcDoc:     res.value.porc,
+      modoBaseIVA: res.value.modoBase,
+      montoBaseIVA: res.value.montoBase,
       categoria:   'CIRUGÍAS',
       esCirugiaEspecial: true,
       activo: true,
     }, { merge: true });
     await window.renderizarTablaMaestra();
-    Swal.fire({ icon:'success', title:'Config. guardada', html:'IVA: <b>'+res.value.iva+'%</b> · % Doc: <b>'+res.value.porc+'%</b>', timer:2000, showConfirmButton:false });
+    Swal.fire({ icon:'success', title:'Config. guardada', html:'IVA: <b>'+res.value.iva+'%</b> sobre <b>'+(res.value.modoBase==='monto' ? '$'+res.value.montoBase.toFixed(2) : 'todo el monto')+'</b> · % Doc: <b>'+res.value.porc+'%</b>', timer:2200, showConfirmButton:false });
   } catch(e) { Swal.fire({ icon:'error', title:'Error', text:e.message }); }
 };
 
@@ -2603,6 +2640,7 @@ window.renderizarTablaMaestra = async () => {
     const _cirData = _cirSnap.exists() ? _cirSnap.data() : {};
     const _cirIva  = _cirData.alicuotaIVA != null ? _cirData.alicuotaIVA : 16;
     const _cirPorc = _cirData.porcDoc != null ? _cirData.porcDoc : 40;
+    const _cirBaseTxt = _cirData.modoBaseIVA === 'monto' && _cirData.montoBaseIVA != null ? 'Base $' + parseFloat(_cirData.montoBaseIVA).toFixed(2) : 'Sobre total';
     const _cirCard = document.createElement('div');
     _cirCard.style.cssText = 'background:#eff6ff;border:2px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:16px;';
     _cirCard.innerHTML =
@@ -2613,7 +2651,8 @@ window.renderizarTablaMaestra = async () => {
           '<p style="font-size:12px;font-weight:900;color:#64748b;margin:0;font-style:italic;">Variable</p></div>' +
         '<div style="background:#fff;border-radius:8px;padding:6px 10px;">' +
           '<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 2px 0;">IVA Default</p>' +
-          '<p style="font-size:14px;font-weight:900;color:#1d4ed8;margin:0;">'+_cirIva+'%</p></div>' +
+          '<p style="font-size:14px;font-weight:900;color:#1d4ed8;margin:0;">'+_cirIva+'%</p>' +
+          '<p style="font-size:9px;font-weight:700;color:#64748b;margin:0;">'+_cirBaseTxt+'</p></div>' +
         '<div style="background:#fff;border-radius:8px;padding:6px 10px;">' +
           '<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 2px 0;">% Doctor</p>' +
           '<p style="font-size:14px;font-weight:900;color:#2563eb;margin:0;">'+_cirPorc+'%</p></div>' +
