@@ -843,6 +843,9 @@ window.guardarResumenDelDia = async () => {
 // ─── DASHBOARD PELUQUERIA ─────────────────────────────────
 window.mostrarDashboardPelu = async () => {
   _tabFinanzas = 'peluqueria';
+  window.verResumenSemanalPelu && window.verResumenSemanalPelu();
+  return;
+  // — código del dashboard anterior sigue abajo (no se ejecuta) —
   const listaDiv = document.getElementById('listaReporte');
   if (!listaDiv) return;
   listaDiv.innerHTML = '<p style="text-align:center;padding:16px;font-size:10px;font-weight:900;color:#94a3b8;">Cargando '+_labelPeriodo()+'...</p>';
@@ -927,11 +930,6 @@ window.mostrarDashboardPelu = async () => {
     const porcUSD = totalCobrado > 0 ? cobradoUSD / totalCobrado : 1;
     ayuUSD = parseFloat((pagoAyu1Real * porcUSD).toFixed(2));
     ayuBS  = parseFloat((pagoAyu1Real * (1 - porcUSD)).toFixed(2));
-
-    // ── Resumen semanal directo (el dashboard de tarjetas fue reemplazado) ──
-    listaDiv.innerHTML = '';
-    await window.verResumenSemanalPelu();
-    return;
 
     // ── SECCIÓN 1: Bruto + desglose global ──────────────────────────────────
     const fila1 = document.createElement('div');
