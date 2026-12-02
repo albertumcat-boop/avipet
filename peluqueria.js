@@ -551,6 +551,8 @@ async function _cargarBitacoraFecha(fechaSimple) {
     resumenPago=`<span class="text-amber-700 font-black">🟡 $${bs.toFixed(2)} en Bs</span>`;
   else if(modo==='mixto')
     resumenPago=`<span class="text-slate-700 font-black">🔀 $${usd.toFixed(2)} USD + $${bs.toFixed(2)} Bs</span>`;
+  else if(modo==='cashea'||(d.formaPago==='cashea'&&bs>0))
+    resumenPago=`<span class="text-purple-700 font-black">🟣 $${bs.toFixed(2)} Cashea</span>`;
   else
     resumenPago=`<span class="text-emerald-700 font-black">💵 $${usd.toFixed(2)} USD</span>`;
 }
