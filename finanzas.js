@@ -1440,6 +1440,7 @@ window.pagarRegistroPeluFinanzas = async (idDoc, paciente, precio) => {
         '<button type="button" onclick="document.getElementById(\'_mp\').value=\'usd\';Swal.clickConfirm()" style="padding:12px;border-radius:12px;border:2px solid #bbf7d0;background:#f0fdf4;font-weight:900;font-size:13px;color:#15803d;cursor:pointer;">💵 USD</button>' +
         '<button type="button" onclick="document.getElementById(\'_mp\').value=\'bs\';Swal.clickConfirm()" style="padding:12px;border-radius:12px;border:2px solid #fde68a;background:#fffbeb;font-weight:900;font-size:13px;color:#92400e;cursor:pointer;">🟡 Bolívares</button>' +
         '<button type="button" onclick="document.getElementById(\'_mp\').value=\'mixto\';Swal.clickConfirm()" style="padding:12px;border-radius:12px;border:2px solid #bfdbfe;background:#eff6ff;font-weight:900;font-size:13px;color:#1d4ed8;cursor:pointer;">🔀 Mixto</button>' +
+        '<button type="button" onclick="document.getElementById(\'_mp\').value=\'cashea\';Swal.clickConfirm()" style="padding:12px;border-radius:12px;border:2px solid #e9d5ff;background:#faf5ff;font-weight:900;font-size:13px;color:#7c3aed;cursor:pointer;">🟣 Cashea</button>' +
         '<input type="hidden" id="_mp" value="">' +
       '</div>',
     showConfirmButton: false,
@@ -1475,18 +1476,26 @@ window.pagarRegistroPeluFinanzas = async (idDoc, paciente, precio) => {
     if (!montosMixto) return;
     montoPagadoUSD = montosMixto.usd;
     montoPagadoBS  = montosMixto.bs;
+  } else if (modoPago === 'cashea') {
+    montoPagadoUSD = 0;
+    montoPagadoBS  = p;
+  } else if (modoPago === 'bs') {
+    montoPagadoUSD = 0;
+    montoPagadoBS  = p;
   } else {
-    montoPagadoUSD = (modoPago === 'bs') ? 0 : p;
-    montoPagadoBS  = (modoPago === 'usd') ? 0 : p;
+    // usd
+    montoPagadoUSD = p;
+    montoPagadoBS  = 0;
   }
 
   try {
     await updateDoc(doc(db, 'servicios_estetica', idDoc), {
-      estatusPago:   'pagado',
+      estatusPago:    'pagado',
       modoPago,
+      formaPago:      modoPago === 'cashea' ? 'cashea' : (modoPago === 'bs' ? 'movil' : 'dolares'),
       montoPagadoUSD,
       montoPagadoBS,
-      pagadoEn:      serverTimestamp(),
+      pagadoEn:       serverTimestamp(),
       mensajeEnviado: false,
     });
     await Swal.fire({ icon:'success', title:'✅ Pago registrado', text: paciente + ' — ' + modoPago.toUpperCase(), timer:1500, showConfirmButton:false });
