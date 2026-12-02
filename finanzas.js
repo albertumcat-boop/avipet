@@ -756,18 +756,19 @@ async function _renderGraficosVet(contenedor) {
     wrap.appendChild(tituloMes);
 
     const chartMes = document.createElement('div');
-    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:4px;height:100px;padding:0 2px;';
+    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:3px;padding:0 2px;';
     meses.forEach(function(mes, i) {
       const pct = valoresBruto[i] / maxVal;
       const pctN = valoresNeto[i] / maxVal;
+      const lbl = labels[i];
       const col = document.createElement('div');
-      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;';
+      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;';
       col.innerHTML =
-        '<div style="width:100%;position:relative;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
+        '<div style="width:100%;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
           '<div title="Bruto $'+valoresBruto[i].toFixed(2)+'" style="flex:1;background:#1d4ed8;border-radius:3px 3px 0 0;height:'+Math.max(2,Math.round(pct*68))+'px;"></div>' +
           '<div title="Neto $'+valoresNeto[i].toFixed(2)+'" style="flex:1;background:#93c5fd;border-radius:3px 3px 0 0;height:'+Math.max(1,Math.round(pctN*68))+'px;"></div>' +
         '</div>' +
-        '<span style="font-size:7px;color:#94a3b8;font-weight:700;white-space:nowrap;writing-mode:vertical-rl;transform:rotate(180deg);height:28px;overflow:hidden;">'+labels[i]+'</span>';
+        '<span style="font-size:6px;color:#94a3b8;font-weight:700;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;max-width:100%;">'+lbl.replace(' ','<br>')+'</span>';
       chartMes.appendChild(col);
     });
     wrap.appendChild(chartMes);
@@ -849,18 +850,19 @@ async function _renderGraficosPelu(contenedor) {
     wrap.innerHTML = '<p style="font-size:9px;font-weight:900;color:#7c3aed;text-transform:uppercase;margin:0 0 8px 0;letter-spacing:.05em;">📊 Histórico Peluquería — Ingresos por mes</p>';
 
     const chartMes = document.createElement('div');
-    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:4px;height:80px;padding:0 2px;';
+    chartMes.style.cssText = 'display:flex;align-items:flex-end;gap:3px;padding:0 2px;';
     meses.forEach(function(mes, i) {
       const pct  = valoresBruto[i] / maxVal;
       const pctN = valoresNeto[i]  / maxVal;
+      const lbl  = labels[i]; // e.g. "Jul 26"
       const col = document.createElement('div');
-      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;';
+      col.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;';
       col.innerHTML =
-        '<div style="width:100%;position:relative;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
+        '<div style="width:100%;height:70px;display:flex;align-items:flex-end;gap:1px;">' +
           '<div title="Bruto $'+valoresBruto[i].toFixed(2)+'" style="flex:1;background:#7c3aed;border-radius:3px 3px 0 0;height:'+Math.max(2,Math.round(pct*68))+'px;"></div>' +
-          '<div title="Neto Avipet $'+valoresNeto[i].toFixed(2)+'" style="flex:1;background:#c4b5fd;border-radius:3px 3px 0 0;height:'+Math.max(1,Math.round(pctN*68))+'px;"></div>' +
+          '<div title="Neto $'+valoresNeto[i].toFixed(2)+'" style="flex:1;background:#c4b5fd;border-radius:3px 3px 0 0;height:'+Math.max(1,Math.round(pctN*68))+'px;"></div>' +
         '</div>' +
-        '<span style="font-size:7px;color:#94a3b8;font-weight:700;white-space:nowrap;writing-mode:vertical-rl;transform:rotate(180deg);height:28px;overflow:hidden;">'+labels[i]+'</span>';
+        '<span style="font-size:6px;color:#94a3b8;font-weight:700;text-align:center;line-height:1.2;white-space:nowrap;overflow:hidden;max-width:100%;">'+lbl.replace(' ','<br>')+'</span>';
       chartMes.appendChild(col);
     });
     wrap.appendChild(chartMes);
@@ -1030,11 +1032,221 @@ window.guardarResumenDelDia = async () => {
 // ─── DASHBOARD PELUQUERIA ─────────────────────────────────
 window.mostrarDashboardPelu = async () => {
   _tabFinanzas = 'peluqueria';
-  window.verResumenSemanalPelu && window.verResumenSemanalPelu();
-  // Renderizar gráficos históricos debajo del Swal
-  const _grafDiv = document.getElementById('listaReporte');
-  if (_grafDiv) { _grafDiv.innerHTML = ''; _renderGraficosPelu(_grafDiv); }
-  return;
+  const listaDiv = document.getElementById('listaReporte');
+  if (!listaDiv) return;
+  listaDiv.innerHTML = '<p style="text-align:center;padding:16px;font-size:10px;font-weight:900;color:#94a3b8;">Cargando peluquería...</p>';
+
+  try {
+    const hoy = new Date();
+    const fechas = [];
+    const diaSemana = hoy.getDay();
+    const diasDesdeElLunes = diaSemana === 0 ? 6 : diaSemana - 1;
+    for (let i = diasDesdeElLunes; i >= 0; i--) {
+      const d = new Date(hoy); d.setDate(hoy.getDate()-i);
+      fechas.push(d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear());
+    }
+
+    const deudasEquipo = { peluquera:0, ayu1:0, ayuext:0 };
+    const detDeudas    = { peluquera:[], ayu1:[], ayuext:[] };
+    try {
+      const snapD = await getDocs(collection(db, "deudas"));
+      snapD.forEach(function(d){ const r=d.data(); if(r.estado!=='pagado'&&deudasEquipo.hasOwnProperty(r.personaId)){ deudasEquipo[r.personaId]+=parseFloat(r.monto||0); detDeudas[r.personaId].push({desc:r.descripcion||'---',monto:parseFloat(r.monto||0)}); } });
+    } catch(e) {}
+
+    const snap = await getDocs(collection(db,"servicios_estetica"));
+    const servicios = [];
+    snap.forEach(function(d){ const r=d.data(); if(fechas.includes(r.fechaSimple)) servicios.push({id:d.id,...r}); });
+    servicios.sort(function(a,b){ return (a.fecha&&b.fecha)?(a.fecha.seconds||0)-(b.fecha.seconds||0):0; });
+
+    listaDiv.innerHTML = '';
+    const contenedor = document.createElement('div');
+    _renderCabecera(contenedor, 'Peluquería', '#7c3aed');
+
+    if (servicios.length === 0) {
+      const vacio = document.createElement('p');
+      vacio.style.cssText = 'text-align:center;color:#94a3b8;font-size:10px;font-weight:900;padding:20px;';
+      vacio.textContent = 'Sin servicios esta semana';
+      contenedor.appendChild(vacio);
+      _renderGraficosPelu(contenedor);
+      listaDiv.appendChild(contenedor);
+      return;
+    }
+
+    let totalBruto=0, totalPelu=0, totalAyuExt=0, totalAvipet=0, pendiente=0, totalAdminMes=0;
+    let perrosConAyu=0, perrosSinAyu=0;
+    let totalPeluUSD=0, totalPeluBS=0, totalAvipetUSD=0, totalAvipetBS=0;
+    let totalBrutoUSD=0, totalBrutoBS=0, totalBrutoCashea=0;
+    let totalAyuExtUSD=0, totalAyuExtBS=0;
+    let netoPeluReal=0, netoAvipetReal=0, netoAyuExtReal=0;
+    let totalIvaPelu=0, totalCasheaPelu=0, totalIvaExt=0, totalCasheaExt=0, totalIvaAv=0, totalCasheaAv=0;
+    let rows = '';
+
+    servicios.forEach(function(r) {
+      const precio=parseFloat(r.precioTotal||0), pagPelu=parseFloat(r.pagoPeluquera||0);
+      const pagA1=parseFloat(r.pagoAyudante1||0), pagAx=parseFloat(r.pagoAyudanteExtra||0);
+      const neto=parseFloat(r.ingresoAvipet||0), pagado=r.estatusPago==='pagado';
+      const tieneA1=pagA1>0, modoPagoR=r.modoPago||'usd', esCashea=modoPagoR==='cashea';
+      const ivaRec=parseFloat((precio-precio/1.16).toFixed(2));
+      const casheaRec=esCashea?parseFloat((precio-precio/1.10).toFixed(2)):0;
+      const netoPostIC=parseFloat((precio-ivaRec-casheaRec).toFixed(2));
+      const adminAmtMes=parseFloat((netoPostIC-netoPostIC/1.12).toFixed(2));
+      totalBruto+=precio; totalPelu+=pagPelu; totalAyuExt+=pagAx; totalAvipet+=neto; totalAdminMes+=adminAmtMes;
+      if(!pagado) pendiente+=precio;
+      if(tieneA1) perrosConAyu++; else perrosSinAyu++;
+      const ratio=precio>0?1/precio:0;
+      const peluIVA=parseFloat((ivaRec*(pagPelu*ratio)).toFixed(2));
+      const axIVA=pagAx>0?parseFloat((ivaRec*(pagAx*ratio)).toFixed(2)):0;
+      const avIVA=parseFloat((ivaRec-peluIVA-axIVA).toFixed(2));
+      const peluCashea=esCashea?parseFloat((casheaRec*(pagPelu*ratio)).toFixed(2)):0;
+      const axCashea=esCashea&&pagAx>0?parseFloat((casheaRec*(pagAx*ratio)).toFixed(2)):0;
+      const avCashea=esCashea?parseFloat((casheaRec-peluCashea-axCashea).toFixed(2)):0;
+      const peluNeto=parseFloat((pagPelu-peluIVA-peluCashea).toFixed(2));
+      const axNeto=parseFloat((pagAx-axIVA-axCashea).toFixed(2));
+      const avNeto=parseFloat((neto-avIVA-avCashea).toFixed(2));
+      netoPeluReal+=peluNeto; netoAyuExtReal+=axNeto; netoAvipetReal+=avNeto;
+      totalIvaPelu+=peluIVA; totalCasheaPelu+=peluCashea; totalIvaExt+=axIVA; totalCasheaExt+=axCashea; totalIvaAv+=avIVA; totalCasheaAv+=avCashea;
+      if(modoPagoR==='bs'||esCashea){ totalPeluBS+=peluNeto; totalAvipetBS+=avNeto; totalBrutoBS+=precio; totalAyuExtBS+=axNeto; if(esCashea) totalBrutoCashea+=precio; }
+      else if(modoPagoR==='mixto'){ totalPeluUSD+=peluNeto/2; totalPeluBS+=peluNeto/2; totalAvipetUSD+=avNeto/2; totalAvipetBS+=avNeto/2; totalBrutoUSD+=precio/2; totalBrutoBS+=precio/2; totalAyuExtUSD+=axNeto/2; totalAyuExtBS+=axNeto/2; }
+      else { totalPeluUSD+=peluNeto; totalAvipetUSD+=avNeto; totalBrutoUSD+=precio; totalAyuExtUSD+=axNeto; }
+
+      function _celdaPersona(bruto,r1label,r1,ivaAmt,casheaAmt,netoFinal,color){ let h='$'+bruto.toFixed(2); if(r1>0) h+=' −$'+r1.toFixed(2)+' ('+r1label+')'; h+='<br><span style="color:#92400e;font-size:7px;">−IVA $'+ivaAmt.toFixed(2)+'</span>'; if(casheaAmt>0) h+='<span style="color:#7c3aed;font-size:7px;"> −Cashea $'+casheaAmt.toFixed(2)+'</span>'; h+='<br><b style="font-size:9px;color:'+color+';">= $'+netoFinal.toFixed(2)+'</b>'; return '<td style="padding:4px 6px;text-align:center;color:'+color+';font-weight:700;font-size:8px;line-height:1.5;">'+h+'</td>'; }
+      const adminAmt=parseFloat(r.cargoAdmin||0)||parseFloat((precio*0.12).toFixed(2));
+      const colorEst=pagado?'#16a34a':'#dc2626';
+      rows+='<tr style="border-bottom:1px solid #f1f5f9;font-size:9px;">';
+      rows+='<td style="padding:4px 6px;color:#64748b;">'+(r.fechaSimple||'---')+'</td>';
+      rows+='<td style="padding:4px 6px;font-weight:700;text-transform:uppercase;">'+(r.paciente||'---')+'</td>';
+      rows+='<td style="padding:4px 6px;text-align:center;font-weight:700;">$'+precio.toFixed(2)+'</td>';
+      rows+=_celdaPersona(pagPelu,tieneA1?'ayu':'',tieneA1?pagA1:0,peluIVA,peluCashea,peluNeto,'#7c3aed');
+      rows+='<td style="padding:4px 6px;text-align:center;color:#2563eb;font-weight:700;">'+(tieneA1?'$'+pagA1.toFixed(2):'&mdash;')+'</td>';
+      if(pagAx>0){ rows+=_celdaPersona(pagAx,'',0,axIVA,axCashea,axNeto,'#ea580c'); }
+      else { rows+='<td style="padding:4px 6px;text-align:center;color:#ea580c;font-weight:700;">&mdash;</td>'; }
+      let avHtml=''; if(adminAmt>0) avHtml+='<span style="color:#92400e;font-size:7px;">Admin $'+adminAmt.toFixed(2)+'</span><br>'; avHtml+='$'+neto.toFixed(2)+' (split)'; avHtml+='<br><span style="color:#92400e;font-size:7px;">−IVA $'+avIVA.toFixed(2)+'</span>'; if(avCashea>0) avHtml+='<span style="color:#7c3aed;font-size:7px;"> −Cashea $'+avCashea.toFixed(2)+'</span>'; avHtml+='<br><b style="font-size:9px;color:#16a34a;">= $'+(adminAmt+avNeto).toFixed(2)+'</b>'; rows+='<td style="padding:4px 6px;text-align:center;color:#16a34a;font-weight:700;font-size:8px;line-height:1.5;">'+avHtml+'</td>';
+      var mpR=r.modoPago||'',lpR='PEND'; if(r.estatusPago==='pagado'){ if(mpR==='bs') lpR='$'+precio.toFixed(2)+' Bs'; else if(esCashea){ const f10=precio*_getCasheaFee(); lpR='$'+precio.toFixed(2)+' Bs<br><span style="color:#0f766e;font-size:7px;">Cashea -'+(_getCasheaFee()*100).toFixed(1)+'% = -$'+f10.toFixed(2)+'</span>'; } else if(mpR==='mixto') lpR='$'+(precio/2).toFixed(2)+' USD + $'+(precio/2).toFixed(2)+' Bs'; else lpR='$'+precio.toFixed(2)+' USD'; }
+      rows+='<td style="padding:4px 6px;text-align:center;color:'+colorEst+';font-weight:900;font-size:8px;">'+lpR+'</td>';
+      rows+='<td style="padding:4px 6px;text-align:center;display:flex;gap:4px;align-items:center;"><button onclick="window.editarRegistroPelu(\''+r.id+'\')" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:8px;font-weight:900;cursor:pointer;white-space:nowrap;">Editar</button>'+(!pagado?'<button onclick="window.pagarRegistroPeluFinanzas(\''+r.id+'\',\''+(r.paciente||'').replace(/'/g,'')+'\','+precio+')" style="background:#16a34a;color:#fff;border:none;border-radius:6px;padding:3px 8px;font-size:8px;font-weight:900;cursor:pointer;white-space:nowrap;">💰 Pagar</button>':'')+'</td>';
+      rows+='</tr>';
+    });
+
+    const ayu1Total=perrosConAyu*2;
+    const totalNetoPeluModal=totalPelu-ayu1Total-totalIvaPelu-totalCasheaPelu;
+    const totalIvaGlobalMes=totalIvaPelu+totalIvaExt+totalIvaAv;
+    const totalCasheaGlobalMes=totalCasheaPelu+totalCasheaExt+totalCasheaAv;
+    const distribuibleMes=totalBruto-totalIvaGlobalMes-totalCasheaGlobalMes-totalAdminMes;
+    const netoAvipetTotal=totalAdminMes+netoAvipetReal;
+    var ayu1USD=0, ayu1BS=0;
+    servicios.forEach(function(r2){ if(parseFloat(r2.pagoAyudante1||0)>0){ var mp=r2.modoPago||'usd'; if(mp==='bs'||mp==='cashea'){ ayu1BS+=2; } else if(mp==='mixto'){ ayu1USD+=1; ayu1BS+=1; } else { ayu1USD+=2; } } });
+    var hayExtra=totalAyuExtUSD+totalAyuExtBS>0;
+    const _tasa=parseFloat(window.tasaDolarHoy)||1;
+
+    function _desglosDeuda(ganado_usd,ganado_bs,deuda,colorUSD,colorBS,personaId,netoUSDparaBS){
+      const inputId='descDeuda_'+personaId, hayDeuda=deuda>0;
+      const neto_bs=Math.max(0,ganado_bs-deuda);
+      const bsLabel=netoUSDparaBS>0?'Bs '+(netoUSDparaBS*_tasa).toFixed(2)+' (tasa '+_tasa.toFixed(2)+')':'$'+neto_bs.toFixed(2);
+      return '<div style="border-top:1px solid #fca5a5;margin-top:6px;padding-top:6px;background:#fef2f2;border-radius:8px;padding:8px;">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><p style="font-size:8px;color:#dc2626;font-weight:900;margin:0;">'+(hayDeuda?'⚠️ Deuda: $'+deuda.toFixed(2):'➖ Descuento en tiquera')+'</p>'+(hayDeuda&&personaId?'<button onclick="window._abonarDeuda(\''+personaId+'\',parseFloat(document.getElementById(\''+inputId+'\').value||0))" style="background:#f59e0b;color:#fff;border:none;border-radius:6px;padding:2px 7px;font-size:8px;font-weight:900;cursor:pointer;">Abonar</button>':'')+'</div>'+
+        '<div style="display:flex;align-items:center;gap:6px;margin-bottom:'+(hayDeuda?'4':'0')+'px;"><p style="font-size:8px;color:#64748b;margin:0;white-space:nowrap;">Descontar ($):</p><input id="'+inputId+'" type="number" min="0" step="0.01" value="'+(hayDeuda?deuda.toFixed(2):'0')+'" style="flex:1;border:1.5px solid #fca5a5;border-radius:6px;padding:3px 6px;font-size:11px;font-weight:900;color:#dc2626;text-align:center;"></div>'+
+        (hayDeuda?'<div style="background:#dc2626;border-radius:6px;padding:3px 6px;display:flex;justify-content:space-between;"><p style="font-size:8px;font-weight:900;color:#fff;margin:0;">Cobra en Bs:</p><p style="font-size:11px;font-weight:900;color:#fff;margin:0;">'+bsLabel+'</p></div>':'')+
+      '</div>';
+    }
+
+    // Construir HTML del resumen
+    let html = '';
+    const _tasaActual=parseFloat(window.tasaDolarHoy)||1;
+    html+='<div style="display:flex;align-items:center;justify-content:space-between;background:#f1f5f9;border-radius:8px;padding:5px 10px;margin-bottom:8px;"><span style="font-size:9px;color:#475569;">💱 Tasa del día: <b style="color:#0f172a;">'+_tasaActual.toFixed(2)+' Bs/$</b></span><button onclick="window.ajustarTasaDolar&&window.ajustarTasaDolar().then(()=>setTimeout(()=>window.mostrarDashboardPelu(),300));" style="background:#2563eb;color:#fff;border:none;border-radius:6px;padding:3px 10px;font-size:8px;font-weight:900;cursor:pointer;">Actualizar tasa</button></div>';
+    html+='<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin-bottom:8px;">';
+    html+='<p style="font-size:8px;font-weight:900;color:#94a3b8;text-transform:uppercase;margin:0 0 8px 0;letter-spacing:.05em;">Semana actual — '+servicios.length+' servicio'+(servicios.length!==1?'s':'')+' · Con ayu: '+perrosConAyu+' · Sin ayu: '+perrosSinAyu+'</p>';
+    html+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;">';
+    html+='<div style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#64748b;text-transform:uppercase;margin:0;">Bruto cobrado</p><p style="font-size:17px;font-weight:900;color:#1e293b;margin:2px 0;font-family:monospace;">$'+totalBruto.toFixed(2)+'</p></div>';
+    html+='<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#b45309;text-transform:uppercase;margin:0;">−IVA 16% ÷1.16</p><p style="font-size:17px;font-weight:900;color:#b45309;margin:2px 0;font-family:monospace;">−$'+totalIvaGlobalMes.toFixed(2)+'</p></div>';
+    html+='<div style="background:#faf5ff;border:1px solid #e9d5ff;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#7c3aed;text-transform:uppercase;margin:0;">−Cashea 10% ÷1.10</p><p style="font-size:17px;font-weight:900;color:#7c3aed;margin:2px 0;font-family:monospace;">−$'+totalCasheaGlobalMes.toFixed(2)+'</p></div>';
+    html+='</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">';
+    html+='<div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#ea580c;text-transform:uppercase;margin:0;">−12% Admin</p><p style="font-size:17px;font-weight:900;color:#ea580c;margin:2px 0;font-family:monospace;">−$'+totalAdminMes.toFixed(2)+'</p></div>';
+    html+='<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#2563eb;text-transform:uppercase;margin:0;">Distribuible</p><p style="font-size:17px;font-weight:900;color:#2563eb;margin:2px 0;font-family:monospace;">$'+distribuibleMes.toFixed(2)+'</p></div>';
+    html+='<div style="background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;padding:8px;text-align:center;"><p style="font-size:7px;font-weight:900;color:#dc2626;text-transform:uppercase;margin:0;">Pendiente</p><p style="font-size:17px;font-weight:900;color:#dc2626;margin:2px 0;font-family:monospace;">$'+pendiente.toFixed(2)+'</p></div>';
+    html+='</div></div>';
+
+    html+='<p style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:0 0 6px 0;letter-spacing:.05em;">Distribución del equipo</p>';
+    html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">';
+    html+='<div style="background:#f5f3ff;border-radius:12px;padding:10px;"><p style="font-size:8px;font-weight:900;color:#7c3aed;text-transform:uppercase;margin:0 0 4px 0;">Miguelina</p>';
+    if(totalPeluUSD>0&&totalPeluBS>0){ html+='<p style="font-size:18px;font-weight:900;color:#7c3aed;margin:2px 0;">$'+totalPeluUSD.toFixed(2)+' USD</p><p style="font-size:15px;font-weight:900;color:#92400e;margin:2px 0;">$'+totalPeluBS.toFixed(2)+' en Bs</p>'; }
+    else if(totalPeluBS>0){ html+='<p style="font-size:18px;font-weight:900;color:#92400e;margin:2px 0;">$'+totalNetoPeluModal.toFixed(2)+' en Bs</p>'; }
+    else { html+='<p style="font-size:18px;font-weight:900;color:#7c3aed;margin:2px 0;">$'+totalNetoPeluModal.toFixed(2)+' USD</p>'; }
+    html+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid #ddd6fe;"><p style="font-size:8px;color:#64748b;margin:1px 0;">Split bruto: <b>$'+totalPelu.toFixed(2)+'</b></p>';
+    if(perrosConAyu>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−Ayudante x'+perrosConAyu+': <b>−$'+ayu1Total.toFixed(2)+'</b></p>';
+    if(totalIvaPelu>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−IVA: <b>−$'+totalIvaPelu.toFixed(2)+'</b></p>';
+    if(totalCasheaPelu>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaPelu.toFixed(2)+'</b></p>';
+    html+='<p style="font-size:9px;font-weight:900;color:#7c3aed;margin:3px 0 0 0;">Neto: <b>$'+totalNetoPeluModal.toFixed(2)+'</b></p></div>';
+    html+=_desglosDeuda(totalPeluUSD,totalPeluBS,deudasEquipo['peluquera']||0,'#7c3aed','#92400e','peluquera',totalNetoPeluModal);
+    html+='<button onclick="(function(){var d=window._peluPrintData.miguelina;var el=document.getElementById(\'descDeuda_peluquera\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Miguelina\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Miguelina</button></div>';
+    html+='<div style="background:#f0fdf4;border-radius:12px;padding:10px;"><p style="font-size:8px;font-weight:900;color:#16a34a;text-transform:uppercase;margin:0 0 4px 0;">Avipet</p><p style="font-size:18px;font-weight:900;color:#16a34a;margin:2px 0;">$'+netoAvipetTotal.toFixed(2)+' USD</p><div style="margin-top:6px;padding-top:6px;border-top:1px solid #bbf7d0;"><p style="font-size:8px;color:#15803d;margin:1px 0;">+12% Admin: <b>$'+totalAdminMes.toFixed(2)+'</b></p><p style="font-size:8px;color:#64748b;margin:1px 0;">Split bruto: <b>$'+totalAvipet.toFixed(2)+'</b></p>';
+    if(totalIvaAv>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−IVA: <b>−$'+totalIvaAv.toFixed(2)+'</b></p>';
+    if(totalCasheaAv>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaAv.toFixed(2)+'</b></p>';
+    html+='</div></div></div>';
+
+    html+='<div style="display:grid;grid-template-columns:'+(hayExtra?'1fr 1fr':'1fr')+';gap:6px;margin-bottom:6px;">';
+    html+='<div style="background:#eff6ff;border-radius:10px;padding:8px;"><p style="font-size:8px;font-weight:900;color:#2563eb;text-transform:uppercase;margin:0;">Adriani (ayudante)</p><p style="font-size:8px;color:#94a3b8;margin:2px 0 4px 0;">'+perrosConAyu+' mascota'+(perrosConAyu!==1?'s':'')+' × $2 · sin IVA</p>';
+    if(ayu1USD>0&&ayu1BS>0){ html+='<p style="font-size:16px;font-weight:900;color:#2563eb;margin:2px 0;">$'+ayu1USD.toFixed(2)+' USD</p><p style="font-size:14px;font-weight:900;color:#92400e;margin:2px 0;">$'+ayu1BS.toFixed(2)+' Bs</p>'; }
+    else if(ayu1BS>0){ html+='<p style="font-size:16px;font-weight:900;color:#92400e;margin:2px 0;">$'+ayu1BS.toFixed(2)+' Bs</p>'; }
+    else { html+='<p style="font-size:16px;font-weight:900;color:#2563eb;margin:2px 0;">$'+ayu1USD.toFixed(2)+' USD</p>'; }
+    html+=_desglosDeuda(ayu1USD,ayu1BS,deudasEquipo['ayu1']||0,'#2563eb','#92400e','ayu1');
+    html+='<button onclick="(function(){var d=window._peluPrintData.adriani;var el=document.getElementById(\'descDeuda_ayu1\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Adriani\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Adriani</button></div>';
+    if(hayExtra){
+      const totalNetoExtModal=totalAyuExt-totalIvaExt-totalCasheaExt;
+      html+='<div style="background:#fff7ed;border-radius:10px;padding:8px;border:2px solid #fed7aa;"><p style="font-size:8px;font-weight:900;color:#ea580c;text-transform:uppercase;margin:0;">Daniel (extra)</p>';
+      if(totalAyuExtUSD>0&&totalAyuExtBS>0){ html+='<p style="font-size:18px;font-weight:900;color:#ea580c;margin:2px 0;">$'+totalAyuExtUSD.toFixed(2)+' USD</p><p style="font-size:15px;font-weight:900;color:#92400e;margin:2px 0;">$'+totalAyuExtBS.toFixed(2)+' en Bs</p>'; }
+      else if(totalAyuExtBS>0){ html+='<p style="font-size:18px;font-weight:900;color:#92400e;margin:2px 0;">$'+totalAyuExtBS.toFixed(2)+' en Bs</p>'; }
+      else { html+='<p style="font-size:18px;font-weight:900;color:#ea580c;margin:2px 0;">$'+totalNetoExtModal.toFixed(2)+' USD</p>'; }
+      html+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fed7aa;">';
+      if(totalIvaExt>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−IVA: <b>−$'+totalIvaExt.toFixed(2)+'</b></p>';
+      if(totalCasheaExt>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaExt.toFixed(2)+'</b></p>';
+      html+='</div>';
+      html+=_desglosDeuda(totalAyuExtUSD,totalAyuExtBS,deudasEquipo['ayuext']||0,'#ea580c','#92400e','ayuext');
+      html+='<button onclick="(function(){var d=window._peluPrintData.daniel;var el=document.getElementById(\'descDeuda_ayuext\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Daniel (Extra)\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#ea580c;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Daniel</button></div>';
+    }
+    html+='</div>';
+
+    // Cobros en monedas
+    const totalBsBruto=totalBrutoBS-totalBrutoCashea;
+    html+='<div style="background:#f1f5f9;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><p style="font-size:7px;font-weight:900;color:#64748b;text-transform:uppercase;margin:0;flex:0 0 auto;">Cobros:</p>';
+    if(totalBrutoUSD>0) html+='<p style="font-size:12px;font-weight:900;color:#16a34a;margin:0;">💵 $'+totalBrutoUSD.toFixed(2)+' USD</p>';
+    if(totalBsBruto>0) html+='<p style="font-size:12px;font-weight:900;color:#b45309;margin:0;">🪙 $'+totalBsBruto.toFixed(2)+' Bs</p>';
+    if(totalBrutoCashea>0){const fc=totalBrutoCashea*_getCasheaFee();html+='<p style="font-size:12px;font-weight:900;color:#0891b2;margin:0;">🟣 $'+totalBrutoCashea.toFixed(2)+' Cashea <span style="font-size:8px;color:#64748b;">(−'+(_getCasheaFee()*100).toFixed(1)+'% = −$'+fc.toFixed(2)+')</span></p>';}
+    html+='</div>';
+
+    // Tabla detallada
+    html+='<div style="overflow-x:auto;margin-bottom:10px;"><table style="width:100%;border-collapse:collapse;min-width:500px;">';
+    html+='<thead><tr style="background:#1e293b;color:#fff;font-size:8px;text-transform:uppercase;">';
+    html+='<th style="padding:5px 6px;text-align:left;">Fecha</th><th style="padding:5px 6px;text-align:left;">Mascota</th><th style="padding:5px 6px;text-align:center;">Precio</th><th style="padding:5px 6px;text-align:center;">Miguelina</th><th style="padding:5px 6px;text-align:center;">Ayu1</th><th style="padding:5px 6px;text-align:center;color:#fed7aa;">Extra</th><th style="padding:5px 6px;text-align:center;">Avipet</th><th style="padding:5px 6px;text-align:center;">Pago</th><th style="padding:5px 6px;text-align:center;"></th></tr></thead>';
+    html+='<tbody>'+rows+'</tbody></table></div>';
+
+    // Deudas
+    const hayDeudas=deudasEquipo.peluquera>0||deudasEquipo.ayu1>0||deudasEquipo.ayuext>0;
+    if(hayDeudas){
+      html+='<div style="margin-top:10px;border-top:2px solid #fca5a5;padding-top:10px;"><p style="font-size:9px;font-weight:900;color:#dc2626;text-transform:uppercase;margin:0 0 6px 0;">Deudas pendientes del equipo</p>';
+      [{pid:'peluquera',nombre:'Miguelina',color:'#7c3aed',bg:'#faf5ff'},{pid:'ayu1',nombre:'Adriani',color:'#2563eb',bg:'#eff6ff'},{pid:'ayuext',nombre:'Daniel',color:'#ea580c',bg:'#fff7ed'}].forEach(function(n){
+        if(deudasEquipo[n.pid]>0){ html+='<div style="background:'+n.bg+';border:2px solid #fca5a5;border-radius:10px;padding:8px 12px;margin-bottom:6px;"><div style="display:flex;justify-content:space-between;align-items:center;"><p style="font-size:10px;font-weight:900;color:'+n.color+';margin:0;">'+n.nombre+'</p><p style="font-size:14px;font-weight:900;color:#dc2626;margin:0;">Debe: $'+deudasEquipo[n.pid].toFixed(2)+'</p></div>'; detDeudas[n.pid].forEach(function(d){ html+='<p style="font-size:9px;color:#64748b;margin:2px 0 0 0;">- '+d.desc+': $'+d.monto.toFixed(2)+'</p>'; }); html+='</div>'; }
+      });
+      html+='</div>';
+    }
+
+    window._peluPrintData = {
+      miguelina:{ neto:totalNetoPeluModal, desglose:[{label:'Split bruto',val:'$'+totalPelu.toFixed(2)},...(perrosConAyu>0?[{label:'-Ayudante x'+perrosConAyu,val:'-$'+(perrosConAyu*2).toFixed(2)}]:[]),...(totalIvaPelu>0?[{label:'-IVA prop.',val:'-$'+totalIvaPelu.toFixed(2)}]:[]),...(totalCasheaPelu>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaPelu.toFixed(2)}]:[])] },
+      adriani:perrosConAyu>0?{ neto:ayu1USD+ayu1BS, desglose:[{label:'Mascotas x $2',val:perrosConAyu+' × $2'}] }:null,
+      daniel:hayExtra?{ neto:totalAyuExt-totalIvaExt-totalCasheaExt, desglose:[{label:'Split bruto',val:'$'+totalAyuExt.toFixed(2)},...(totalIvaExt>0?[{label:'-IVA prop.',val:'-$'+totalIvaExt.toFixed(2)}]:[]),...(totalCasheaExt>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaExt.toFixed(2)}]:[])] }:null,
+    };
+
+    const resDiv = document.createElement('div');
+    resDiv.innerHTML = html;
+    contenedor.appendChild(resDiv);
+
+    // Gráficos históricos al final
+    _renderGraficosPelu(contenedor);
+    listaDiv.appendChild(contenedor);
+
+  } catch(e) {
+    listaDiv.innerHTML = '<p style="color:#dc2626;font-weight:900;text-align:center;padding:16px;">Error: '+e.message+'</p>';
+  }
+
   // — código del dashboard anterior sigue abajo (no se ejecuta) —
   const listaDiv = document.getElementById('listaReporte');
   if (!listaDiv) return;
@@ -1692,11 +1904,15 @@ window.pagarRegistroPeluFinanzas = async (idDoc, paciente, precio) => {
       mensajeEnviado: false,
     });
     await Swal.fire({ icon:'success', title:'✅ Pago registrado', text: paciente + ' — ' + modoPago.toUpperCase(), timer:1500, showConfirmButton:false });
-    window.verResumenSemanalPelu();
+    window.mostrarDashboardPelu();
   } catch(e) { alert('Error: ' + e.message); }
 };
 
 window.verResumenSemanalPelu = async () => {
+  window.mostrarDashboardPelu && window.mostrarDashboardPelu();
+};
+
+window._verResumenSemanalPeluLegacy = async () => {
   try {
     const hoy = new Date();
     const fechas = [];
