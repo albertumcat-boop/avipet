@@ -1183,12 +1183,12 @@ window.mostrarDashboardPelu = async () => {
     if(totalCasheaAv>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaAv.toFixed(2)+'</b></p>';
     html+='</div></div></div>';
 
-    html+='<div style="display:grid;grid-template-columns:'+(hayExtra?'1fr 1fr':'1fr')+';gap:6px;margin-bottom:6px;">';
+    html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">';
     html+='<div style="background:#eff6ff;border-radius:10px;padding:8px;"><p style="font-size:8px;font-weight:900;color:#2563eb;text-transform:uppercase;margin:0;">Adriani (ayudante)</p><p style="font-size:8px;color:#94a3b8;margin:2px 0 4px 0;">'+perrosConAyu+' mascota'+(perrosConAyu!==1?'s':'')+' × $2 · sin IVA</p>';
     if(ayu1USD>0&&ayu1BS>0){ html+='<p style="font-size:16px;font-weight:900;color:#2563eb;margin:2px 0;">$'+ayu1USD.toFixed(2)+' USD</p><p style="font-size:14px;font-weight:900;color:#92400e;margin:2px 0;">$'+ayu1BS.toFixed(2)+' Bs</p>'; }
     else if(ayu1BS>0){ html+='<p style="font-size:16px;font-weight:900;color:#92400e;margin:2px 0;">$'+ayu1BS.toFixed(2)+' Bs</p>'; }
     else { html+='<p style="font-size:16px;font-weight:900;color:#2563eb;margin:2px 0;">$'+ayu1USD.toFixed(2)+' USD</p>'; }
-    html+=_desglosDeuda(ayu1USD,ayu1BS,deudasEquipo['ayu1']||0,'#2563eb','#92400e','ayu1');
+    if(deudasEquipo['ayu1']>0) html+=_desglosDeuda(ayu1USD,ayu1BS,deudasEquipo['ayu1'],'#2563eb','#92400e','ayu1');
     html+='<button onclick="(function(){var d=window._peluPrintData.adriani;var el=document.getElementById(\'descDeuda_ayu1\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Adriani\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Adriani</button></div>';
     if(hayExtra){
       const totalNetoExtModal=totalAyuExt-totalIvaExt-totalCasheaExt;
