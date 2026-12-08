@@ -2411,11 +2411,13 @@ window._abonarDeuda = async function(personaId, totalDeuda) {
   const nombres = { peluquera:'Miguelina', ayu1:'Adriani', ayuext:'Daniel' };
   const nombre = nombres[personaId] || personaId;
 
-  const { value: montoStr, isConfirmed } = await Swal.fire({
+  const { value: formVal, isConfirmed } = await Swal.fire({
     title: 'Abonar deuda — ' + nombre,
     html: '<p style="color:#64748b;font-size:13px;margin-bottom:12px;">Deuda total: <b style="color:#dc2626;">$' + totalDeuda.toFixed(2) + '</b></p>' +
           '<input id="swal-abono" type="number" min="0.01" max="'+totalDeuda+'" step="0.01" placeholder="Monto a descontar ($)" ' +
-          'style="width:100%;padding:10px;border:2px solid #e2e8f0;border-radius:8px;font-size:16px;font-weight:700;text-align:center;">',
+          'style="width:100%;padding:10px;border:2px solid #e2e8f0;border-radius:8px;font-size:16px;font-weight:700;text-align:center;margin-bottom:10px;">' +
+          '<input id="swal-abono-desc" type="text" maxlength="80" placeholder="Descripción (ej: efectivo, transferencia...)" ' +
+          'style="width:100%;padding:9px 10px;border:2px solid #e2e8f0;border-radius:8px;font-size:13px;box-sizing:border-box;">',
     showCancelButton: true,
     confirmButtonText: 'Descontar',
     cancelButtonText: 'Cancelar',
@@ -2425,12 +2427,14 @@ window._abonarDeuda = async function(personaId, totalDeuda) {
       const v = parseFloat(document.getElementById('swal-abono').value);
       if (!v || v <= 0) { Swal.showValidationMessage('Ingresa un monto mayor a $0'); return false; }
       if (v > totalDeuda) { Swal.showValidationMessage('No puede ser mayor a la deuda ($'+totalDeuda.toFixed(2)+')'); return false; }
-      return v;
+      return { monto: v, desc: (document.getElementById('swal-abono-desc')?.value || '').trim() };
     }
   });
 
-  if (!isConfirmed || !montoStr || isNaN(parseFloat(montoStr))) return;
-  const abono = parseFloat(montoStr);
+  if (!isConfirmed || !formVal) return;
+  const abono = formVal.monto;
+  const abonoDesc = formVal.desc;
+  const abonoFecha = new Date();
 
   try {
     // Cargar docs de deuda de esta persona, ordenados por fecha asc (pagar los más viejos primero)
@@ -2450,25 +2454,27 @@ window._abonarDeuda = async function(personaId, totalDeuda) {
 
     const batch = writeBatch(db);
     let restante = abono;
+    const abonoData = { fechaAbono: serverTimestamp(), ...(abonoDesc ? { descripcionAbono: abonoDesc } : {}) };
     for (const doc2 of docs) {
       if (restante <= 0) break;
       if (restante >= doc2.monto) {
-        // Cubre esta deuda completa
-        batch.update(doc(db, 'deudas', doc2.id), { estado: 'pagado', montoPagado: doc2.monto });
+        batch.update(doc(db, 'deudas', doc2.id), { estado: 'pagado', montoPagado: doc2.monto, ...abonoData });
         restante -= doc2.monto;
       } else {
-        // Abono parcial — reduce el monto
-        batch.update(doc(db, 'deudas', doc2.id), { monto: parseFloat((doc2.monto - restante).toFixed(2)) });
+        batch.update(doc(db, 'deudas', doc2.id), { monto: parseFloat((doc2.monto - restante).toFixed(2)), ...abonoData });
         restante = 0;
       }
     }
     await batch.commit();
 
     const resto = parseFloat((totalDeuda - abono).toFixed(2));
+    const fechaStr = abonoFecha.toLocaleDateString('es-VE', { day:'2-digit', month:'2-digit', year:'numeric' });
     await Swal.fire({
       icon: 'success',
       title: 'Abono registrado',
       html: '<p>Se descontaron <b style="color:#16a34a;">$'+abono.toFixed(2)+'</b> de la deuda de '+nombre+'.</p>' +
+            (abonoDesc ? '<p style="color:#475569;font-size:12px;">📝 '+abonoDesc+'</p>' : '') +
+            '<p style="color:#475569;font-size:12px;">📅 '+fechaStr+'</p>' +
             (resto > 0 ? '<p style="color:#dc2626;">Deuda restante: <b>$'+resto.toFixed(2)+'</b></p>' : '<p style="color:#16a34a;"><b>¡Deuda saldada!</b></p>'),
       confirmButtonColor: '#16a34a'
     });
@@ -2746,6 +2752,11 @@ window.abrirModuloDeudas = async () => {
               '<p style="font-size:11px;font-weight:900;color:#1e293b;margin:0;">' + (d.persona||'---') + '</p>' +
               '<p style="font-size:9px;color:#64748b;margin:2px 0;">' + (d.descripcion||'---') + '</p>' +
               '<p style="font-size:8px;color:#94a3b8;margin:0;">' + (d.fechaSimple||'') + '</p>' +
+              (pagado && (d.fechaAbono || d.descripcionAbono) ?
+                '<p style="font-size:8px;color:#16a34a;margin:2px 0 0 0;">' +
+                  (d.fechaAbono?.seconds ? '📅 ' + new Date(d.fechaAbono.seconds*1000).toLocaleDateString('es-VE',{day:'2-digit',month:'2-digit',year:'numeric'}) : '') +
+                  (d.descripcionAbono ? ' · 📝 ' + d.descripcionAbono : '') +
+                '</p>' : '') +
             '</div>' +
             '<div style="text-align:right;">' +
               '<p style="font-size:14px;font-weight:900;color:' + colorMonto + ';margin:0;">$' + monto.toFixed(2) + '</p>' +
@@ -2793,11 +2804,13 @@ window.abrirModuloDeudas = async () => {
 };
 
 window._abonarDeudaParcial = async (idDeuda, montoTotal, nombrePersona) => {
-  const { value: abono, isConfirmed } = await Swal.fire({
+  const { value: formVal, isConfirmed } = await Swal.fire({
     title: 'Abonar deuda — ' + nombrePersona,
     html: '<p style="color:#64748b;font-size:13px;margin-bottom:10px;">Deuda: <b style="color:#dc2626;">$' + montoTotal.toFixed(2) + '</b></p>' +
           '<input id="swal_abono_p" type="number" min="0.01" max="' + montoTotal + '" step="0.01" placeholder="Monto a abonar ($)" ' +
-          'style="width:100%;padding:10px;border:2px solid #e2e8f0;border-radius:8px;font-size:16px;font-weight:700;text-align:center;">',
+          'style="width:100%;padding:10px;border:2px solid #e2e8f0;border-radius:8px;font-size:16px;font-weight:700;text-align:center;margin-bottom:10px;">' +
+          '<input id="swal_abono_p_desc" type="text" maxlength="80" placeholder="Descripción (ej: efectivo, transferencia...)" ' +
+          'style="width:100%;padding:9px 10px;border:2px solid #e2e8f0;border-radius:8px;font-size:13px;box-sizing:border-box;">',
     showCancelButton: true,
     confirmButtonText: '✅ Descontar',
     cancelButtonText: 'Cancelar',
@@ -2806,21 +2819,27 @@ window._abonarDeudaParcial = async (idDeuda, montoTotal, nombrePersona) => {
       const v = parseFloat(document.getElementById('swal_abono_p').value);
       if (!v || v <= 0) { Swal.showValidationMessage('Ingresa un monto mayor a $0'); return false; }
       if (v > montoTotal + 0.001) { Swal.showValidationMessage('Máximo: $' + montoTotal.toFixed(2)); return false; }
-      return v;
+      return { monto: v, desc: (document.getElementById('swal_abono_p_desc')?.value || '').trim() };
     }
   });
-  if (!isConfirmed || !abono) return;
+  if (!isConfirmed || !formVal) return;
+  const abono = formVal.monto;
+  const abonoDesc = formVal.desc;
+  const fechaStr = new Date().toLocaleDateString('es-VE', { day:'2-digit', month:'2-digit', year:'numeric' });
   try {
+    const extra = { fechaAbono: serverTimestamp(), ...(abonoDesc ? { descripcionAbono: abonoDesc } : {}) };
     if (abono >= montoTotal - 0.001) {
-      await updateDoc(doc(db, 'deudas', idDeuda), { estado: 'pagado', montoPagado: montoTotal, fechaPago: serverTimestamp() });
+      await updateDoc(doc(db, 'deudas', idDeuda), { estado: 'pagado', montoPagado: montoTotal, ...extra });
     } else {
-      await updateDoc(doc(db, 'deudas', idDeuda), { monto: parseFloat((montoTotal - abono).toFixed(2)) });
+      await updateDoc(doc(db, 'deudas', idDeuda), { monto: parseFloat((montoTotal - abono).toFixed(2)), ...extra });
     }
     const resto = Math.max(0, montoTotal - abono);
     await Swal.fire({ icon:'success', title:'Abono registrado',
       html: '<p><b>$' + abono.toFixed(2) + '</b> descontados.</p>' +
+            (abonoDesc ? '<p style="color:#475569;font-size:12px;">📝 '+abonoDesc+'</p>' : '') +
+            '<p style="color:#475569;font-size:12px;">📅 '+fechaStr+'</p>' +
             (resto > 0 ? '<p style="color:#dc2626;">Restante: <b>$' + resto.toFixed(2) + '</b></p>' : '<p style="color:#16a34a;font-weight:900;">¡Deuda saldada!</p>'),
-      timer: 2000, showConfirmButton: false });
+      timer: 3000, showConfirmButton: false });
     window.abrirModuloDeudas();
   } catch(e) { Swal.fire({ icon:'error', title:'Error', text: e.message }); }
 };
