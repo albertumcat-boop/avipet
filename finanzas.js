@@ -2069,16 +2069,16 @@ window._verResumenSemanalPeluLegacy = async () => {
 
     // Datos para los botones de impresión (aquí ya están todas las variables)
     window._peluPrintData = {
-      miguelina: { neto: totalNetoPeluModal, desglose: [
+      miguelina: { neto: totalNetoPeluModal, netoUSD: totalPeluUSD, netoBS: totalPeluBS, deuda: deudasEquipo['peluquera']||0, desglose: [
         {label:'Split bruto', val:'$'+totalPelu.toFixed(2)},
         ...(perrosConAyu>0?[{label:'-Ayudante x'+perrosConAyu, val:'-$'+(perrosConAyu*2).toFixed(2)}]:[]),
         ...(totalIvaPelu>0?[{label:'-IVA prop.', val:'-$'+totalIvaPelu.toFixed(2)}]:[]),
         ...(totalCasheaPelu>0?[{label:'-Cashea 10%', val:'-$'+totalCasheaPelu.toFixed(2)}]:[]),
       ]},
-      adriani: perrosConAyu > 0 ? { neto: ayu1USD+ayu1BS, desglose: [
+      adriani: perrosConAyu > 0 ? { neto: ayu1USD+ayu1BS, netoUSD: ayu1USD, netoBS: ayu1BS, deuda: deudasEquipo['ayu1']||0, desglose: [
         {label:'Mascotas x $2', val:perrosConAyu+' × $2'},
       ]} : null,
-      daniel: hayExtra ? { neto: totalAyuExt-totalIvaExt-totalCasheaExt, desglose: [
+      daniel: hayExtra ? { neto: totalAyuExt-totalIvaExt-totalCasheaExt, netoUSD: totalAyuExtUSD, netoBS: totalAyuExtBS, deuda: deudasEquipo['ayuext']||0, desglose: [
         {label:'Split bruto', val:'$'+totalAyuExt.toFixed(2)},
         ...(totalIvaExt>0?[{label:'-IVA prop.', val:'-$'+totalIvaExt.toFixed(2)}]:[]),
         ...(totalCasheaExt>0?[{label:'-Cashea 10%', val:'-$'+totalCasheaExt.toFixed(2)}]:[]),
