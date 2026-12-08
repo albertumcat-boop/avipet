@@ -2677,8 +2677,19 @@ window.renderizarTablaMaestra = async () => {
     servicios.forEach(r => { const c = r.categoria||'OTROS'; if(!grupos[c]) grupos[c]=[]; grupos[c].push(r); });
     Object.entries(grupos).forEach(([cat, items]) => {
       const catDiv = document.createElement('div');
-      catDiv.style.cssText = 'margin-bottom:12px;';
-      catDiv.innerHTML = '<p style="font-size:9px;font-weight:900;color:#fff;background:#1e293b;padding:4px 8px;border-radius:6px;text-transform:uppercase;margin-bottom:4px;">'+cat+'</p>';
+      catDiv.style.cssText = 'margin-bottom:8px;';
+      const catHeader = document.createElement('div');
+      catHeader.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:#1e293b;padding:6px 10px;border-radius:6px;cursor:pointer;user-select:none;margin-bottom:0;';
+      catHeader.innerHTML = '<p style="font-size:9px;font-weight:900;color:#fff;text-transform:uppercase;margin:0;">'+cat+' <span style="font-size:8px;color:#94a3b8;font-weight:700;">('+items.length+')</span></p><span style="color:#94a3b8;font-size:12px;transition:transform 0.2s;" class="cat-arrow">▶</span>';
+      const catBody = document.createElement('div');
+      catBody.style.cssText = 'display:none;padding-top:6px;';
+      catHeader.addEventListener('click', () => {
+        const open = catBody.style.display !== 'none';
+        catBody.style.display = open ? 'none' : 'block';
+        catHeader.querySelector('.cat-arrow').style.transform = open ? '' : 'rotate(90deg)';
+      });
+      catDiv.appendChild(catHeader);
+      catDiv.appendChild(catBody);
       items.forEach(r => {
         const card = document.createElement('div');
         card.dataset.cardId = r.id;
@@ -2998,7 +3009,7 @@ window.renderizarTablaMaestra = async () => {
         btnD.addEventListener('click', function(){ window.eliminarServicioMaestro(this.dataset.id); });
         f3.appendChild(btnD);
         card.appendChild(f3);
-        catDiv.appendChild(card);
+        catBody.appendChild(card);
       });
       cont.appendChild(catDiv);
     });
