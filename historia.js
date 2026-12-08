@@ -2137,9 +2137,11 @@ window.cargarSelectorServicios = async () => {
 
     // Agrupar servicios activos por categoria
     const grupos = {};
+    const _especialesIds = new Set(ESPECIALES.map(e => e.value));
     snap.forEach(d => {
       const data = d.data();
       if (data.activo === false) return;
+      if (_especialesIds.has(d.id)) return; // se agrega como especial al final
       const cat = (data.categoria || 'OTROS').toUpperCase();
       if (!grupos[cat]) grupos[cat] = [];
       grupos[cat].push({

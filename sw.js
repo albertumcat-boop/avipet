@@ -4,7 +4,7 @@
 // Garantiza que la app cargue offline y que el respaldo localStorage sea leíble
 // =========================================================
 
-const CACHE_V = 'avipet-v211';
+const CACHE_V = 'avipet-v212';
 
 const APP_SHELL = [
   '/',
