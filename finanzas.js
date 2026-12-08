@@ -1177,7 +1177,7 @@ window.mostrarDashboardPelu = async () => {
     if(totalCasheaPelu>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaPelu.toFixed(2)+'</b></p>';
     html+='<p style="font-size:9px;font-weight:900;color:#7c3aed;margin:3px 0 0 0;">Neto: <b>$'+totalNetoPeluModal.toFixed(2)+'</b></p></div>';
     html+=_desglosDeuda(totalPeluUSD,totalPeluBS,deudasEquipo['peluquera']||0,'#7c3aed','#92400e','peluquera',totalNetoPeluModal);
-    html+='<button onclick="(function(){var d=window._peluPrintData.miguelina;var el=document.getElementById(\'descDeuda_peluquera\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Miguelina\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Miguelina</button></div>';
+    html+='<button onclick="(function(){var d=window._peluPrintData.miguelina;var el=document.getElementById(\'descDeuda_peluquera\');var abono=el?parseFloat(el.value||0):0;var deudasEquipo=window._peluDeudas||{};var deuda=deudasEquipo[\'peluquera\']||0;window._imprimirReportePeluqueria(\'Miguelina\',d.neto,d.desglose,null,{deuda:deuda,abono:abono,deudaRestante:Math.max(0,deuda-abono)});})()" style="width:100%;margin-top:6px;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Miguelina</button></div>';
     html+='<div style="background:#f0fdf4;border-radius:12px;padding:10px;"><p style="font-size:8px;font-weight:900;color:#16a34a;text-transform:uppercase;margin:0 0 4px 0;">Avipet</p><p style="font-size:18px;font-weight:900;color:#16a34a;margin:2px 0;">$'+netoAvipetTotal.toFixed(2)+' USD</p><div style="margin-top:6px;padding-top:6px;border-top:1px solid #bbf7d0;"><p style="font-size:8px;color:#15803d;margin:1px 0;">+12% Admin: <b>$'+totalAdminMes.toFixed(2)+'</b></p><p style="font-size:8px;color:#64748b;margin:1px 0;">Split bruto: <b>$'+totalAvipet.toFixed(2)+'</b></p>';
     if(totalIvaAv>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−IVA: <b>−$'+totalIvaAv.toFixed(2)+'</b></p>';
     if(totalCasheaAv>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaAv.toFixed(2)+'</b></p>';
@@ -1189,7 +1189,7 @@ window.mostrarDashboardPelu = async () => {
     else if(ayu1BS>0){ html+='<p style="font-size:16px;font-weight:900;color:#92400e;margin:2px 0;">$'+ayu1BS.toFixed(2)+' Bs</p>'; }
     else { html+='<p style="font-size:16px;font-weight:900;color:#2563eb;margin:2px 0;">$'+ayu1USD.toFixed(2)+' USD</p>'; }
     if(deudasEquipo['ayu1']>0) html+=_desglosDeuda(ayu1USD,ayu1BS,deudasEquipo['ayu1'],'#2563eb','#92400e','ayu1');
-    html+='<button onclick="(function(){var d=window._peluPrintData.adriani;var el=document.getElementById(\'descDeuda_ayu1\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Adriani\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Adriani</button></div>';
+    html+='<button onclick="(function(){var d=window._peluPrintData.adriani;var el=document.getElementById(\'descDeuda_ayu1\');var abono=el?parseFloat(el.value||0):0;var deudasEquipo=window._peluDeudas||{};var deuda=deudasEquipo[\'ayu1\']||0;window._imprimirReportePeluqueria(\'Adriani\',d.neto,d.desglose,null,{deuda:deuda,abono:abono,deudaRestante:Math.max(0,deuda-abono)});})()" style="width:100%;margin-top:6px;background:#2563eb;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Adriani</button></div>';
     if(hayExtra){
       const totalNetoExtModal=totalAyuExt-totalIvaExt-totalCasheaExt;
       html+='<div style="background:#fff7ed;border-radius:10px;padding:8px;border:2px solid #fed7aa;"><p style="font-size:8px;font-weight:900;color:#ea580c;text-transform:uppercase;margin:0;">Daniel (extra)</p>';
@@ -1201,7 +1201,7 @@ window.mostrarDashboardPelu = async () => {
       if(totalCasheaExt>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaExt.toFixed(2)+'</b></p>';
       html+='</div>';
       html+=_desglosDeuda(totalAyuExtUSD,totalAyuExtBS,deudasEquipo['ayuext']||0,'#ea580c','#92400e','ayuext');
-      html+='<button onclick="(function(){var d=window._peluPrintData.daniel;var el=document.getElementById(\'descDeuda_ayuext\');var desc=el?parseFloat(el.value||0):0;var desgl=[...d.desglose];if(desc>0)desgl.push({label:\'-Descuento\',val:\'-$\'+desc.toFixed(2)});window._imprimirReportePeluqueria(\'Daniel (Extra)\',d.neto-desc,desgl);})()" style="width:100%;margin-top:6px;background:#ea580c;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Daniel</button></div>';
+      html+='<button onclick="(function(){var d=window._peluPrintData.daniel;var el=document.getElementById(\'descDeuda_ayuext\');var abono=el?parseFloat(el.value||0):0;var deudasEquipo=window._peluDeudas||{};var deuda=deudasEquipo[\'ayuext\']||0;window._imprimirReportePeluqueria(\'Daniel (Extra)\',d.neto,d.desglose,null,{deuda:deuda,abono:abono,deudaRestante:Math.max(0,deuda-abono)});})()" style="width:100%;margin-top:6px;background:#ea580c;color:#fff;border:none;border-radius:8px;padding:7px;font-size:9px;font-weight:900;cursor:pointer;">🖨️ Imprimir Daniel</button></div>';
     }
     html+='</div>';
 
@@ -1234,6 +1234,7 @@ window.mostrarDashboardPelu = async () => {
       adriani:perrosConAyu>0?{ neto:ayu1USD+ayu1BS, desglose:[{label:'Mascotas x $2',val:perrosConAyu+' × $2'}] }:null,
       daniel:hayExtra?{ neto:totalAyuExt-totalIvaExt-totalCasheaExt, desglose:[{label:'Split bruto',val:'$'+totalAyuExt.toFixed(2)},...(totalIvaExt>0?[{label:'-IVA prop.',val:'-$'+totalIvaExt.toFixed(2)}]:[]),...(totalCasheaExt>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaExt.toFixed(2)}]:[])] }:null,
     };
+    window._peluDeudas = deudasEquipo;
 
     const resDiv = document.createElement('div');
     resDiv.innerHTML = html;
@@ -2236,18 +2237,44 @@ window._imprimirTiquetaCirugiaDoctor = function(nombreDoctor, parte, nombreCirug
   _imprimirTiquera(body);
 };
 
-window._imprimirReportePeluqueria = function(persona, monto, desglose, tasa) {
+window._imprimirReportePeluqueria = function(persona, monto, desglose, tasa, opts) {
+  // opts: { deuda, abono, abonoDesc, deudaRestante }
   const t = parseFloat(tasa||window.tasaDolarHoy) || 1;
-  const bs = (monto * t).toFixed(2);
+  const o = opts || {};
+  const deuda = parseFloat(o.deuda || 0);
+  const abono = parseFloat(o.abono || 0);
+  const abonoDesc = o.abonoDesc || '';
+  const deudaRestante = o.deudaRestante != null ? parseFloat(o.deudaRestante) : Math.max(0, deuda - abono);
+  const netoFinal = Math.max(0, monto - abono);
+  const bs = (netoFinal * t).toFixed(2);
   const desgloseHtml = desglose.map(d=>`<div class="row"><span class="lbl">${d.label}</span><span>${d.val}</span></div>`).join('');
+  const fechaHoy = new Date().toLocaleDateString('es-VE',{day:'2-digit',month:'2-digit',year:'numeric'});
   const body = `
   <div class="c"><b>REPORTE PELUQUERIA</b></div>
   <div class="c" style="font-size:11px;font-weight:900;">${persona}</div>
+  <div class="c" style="font-size:9px;color:#64748b;">${fechaHoy}</div>
   <div class="hr"></div>
   ${desgloseHtml}
   <div class="hr"></div>
-  <div class="row"><span><b>NETO</b></span><span class="val">$${monto.toFixed(2)}</span></div>
-  <div class="row"><span class="lbl">≈ Bs</span><span>${bs}</span></div>`;
+  <div class="row"><span><b>NETO SEMANA</b></span><span style="font-weight:900;">$${monto.toFixed(2)}</span></div>
+  ${deuda > 0 ? `
+  <div class="hr"></div>
+  <div style="font-size:8px;font-weight:900;color:#dc2626;text-transform:uppercase;margin:3px 0;">Deuda</div>
+  <div class="row" style="color:#dc2626;"><span class="lbl">⚠️ Deuda acumulada</span><span style="font-weight:900;">$${deuda.toFixed(2)}</span></div>
+  ${abono > 0 ? `
+  <div class="row" style="color:#16a34a;"><span class="lbl">✅ Abono aplicado</span><span style="font-weight:900;">−$${abono.toFixed(2)}</span></div>
+  ${abonoDesc ? `<div style="font-size:8px;color:#475569;padding:1px 0 2px 0;">📝 ${abonoDesc}</div>` : ''}
+  <div class="row" style="color:${deudaRestante > 0 ? '#dc2626' : '#16a34a'};font-weight:900;"><span class="lbl">${deudaRestante > 0 ? '⚠️ Deuda restante' : '✅ Deuda saldada'}</span><span>$${deudaRestante.toFixed(2)}</span></div>
+  ` : `<div style="font-size:8px;color:#64748b;padding:2px 0;">Sin abono aplicado este período</div>`}
+  <div class="hr"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+    <span style="font-size:13px;font-weight:900;">A COBRAR</span>
+    <span style="font-size:16px;font-weight:900;">$${netoFinal.toFixed(2)}</span>
+  </div>
+  ` : `
+  <div class="row"><span class="lbl">≈ Bs</span><span>${bs}</span></div>
+  `}
+  ${deuda > 0 ? `<div class="row"><span class="lbl">≈ Bs</span><span>${bs}</span></div>` : ''}`;
   _imprimirTiquera(body);
 };
 
@@ -2479,9 +2506,23 @@ window._abonarDeuda = async function(personaId, totalDeuda) {
       confirmButtonColor: '#16a34a'
     });
 
+    // Imprimir tiquera con detalle del abono
+    const _nombres = { peluquera:'Miguelina', ayu1:'Adriani', ayuext:'Daniel (Extra)' };
+    const _claves = { peluquera:'miguelina', ayu1:'adriani', ayuext:'daniel' };
+    const _clave = _claves[personaId];
+    const _pd = window._peluPrintData && _clave ? window._peluPrintData[_clave] : null;
+    if (_pd) {
+      window._imprimirReportePeluqueria(
+        _nombres[personaId] || nombre,
+        _pd.neto,
+        _pd.desglose,
+        null,
+        { deuda: totalDeuda, abono: abono, abonoDesc: abonoDesc, deudaRestante: resto }
+      );
+    }
+
     // Reabrir resumen semanal actualizado
-    Swal.close();
-    window.verResumenSemanalPelu && window.verResumenSemanalPelu();
+    window.mostrarDashboardPelu && window.mostrarDashboardPelu();
   } catch(e) {
     Swal.fire({ icon:'error', title:'Error', text: e.message });
   }
