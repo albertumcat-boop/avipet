@@ -596,6 +596,33 @@ window.mostrarDashboardVet = async () => {
         secDoc.appendChild(deudaDescDiv);
       }
 
+      // Selector de días para filtrar impresión
+      const diasUnicos = [];
+      const diasSet = new Set();
+      (g.consultasDetalle || []).forEach(function(c) {
+        let label = '';
+        if (c.fecha && c.fecha.seconds) {
+          const dt = new Date(c.fecha.seconds * 1000);
+          label = dt.toLocaleDateString('es-VE', { weekday:'short', day:'2-digit', month:'2-digit' });
+        } else if (typeof c.fecha === 'string' && c.fecha) {
+          label = c.fecha;
+        }
+        if (label && !diasSet.has(label)) { diasSet.add(label); diasUnicos.push({ label, c }); }
+      });
+      const diasSelectorId = 'dias_sel_' + pid;
+      if (diasUnicos.length > 1) {
+        const diasDiv = document.createElement('div');
+        diasDiv.style.cssText = 'background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;margin-top:8px;';
+        diasDiv.innerHTML = '<p style="font-size:8px;font-weight:900;color:#64748b;text-transform:uppercase;margin:0 0 5px 0;">📅 Filtrar días para imprimir <span style="font-weight:400;">(vacío = todos)</span></p>' +
+          '<div id="'+diasSelectorId+'" style="display:flex;flex-wrap:wrap;gap:4px;">' +
+          diasUnicos.map(function(d, i) {
+            return '<label style="display:flex;align-items:center;gap:3px;background:#fff;border:1.5px solid #e2e8f0;border-radius:6px;padding:3px 7px;cursor:pointer;font-size:9px;font-weight:700;">' +
+              '<input type="checkbox" value="'+d.label+'" style="cursor:pointer;"> '+d.label+'</label>';
+          }).join('') +
+          '</div>';
+        secDoc.appendChild(diasDiv);
+      }
+
       // Botones imprimir doctor
       const botonesImp = document.createElement('div');
       botonesImp.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;';
@@ -610,8 +637,52 @@ window.mostrarDashboardVet = async () => {
       btnSoloDesc.innerHTML = '✅ Solo descontar';
       btnSoloDesc.style.cssText = 'padding:8px;background:#16a34a;color:#fff;border:none;border-radius:8px;font-size:10px;font-weight:900;text-transform:uppercase;cursor:pointer;grid-column:1/-1;';
       botonesImp.style.gridTemplateColumns = '1fr 1fr';
-      (function(nd, gd, dd, inputId) {
+      (function(nd, gd, dd, inputId, selId) {
+        // Filtra las consultas por días seleccionados y recalcula el objeto g
+        function _gFiltrado() {
+          const selDiv = document.getElementById(selId);
+          if (!selDiv) return gd;
+          const checks = Array.from(selDiv.querySelectorAll('input[type=checkbox]:checked'));
+          if (checks.length === 0) return gd; // sin filtro = todos
+          const diasSel = new Set(checks.map(function(ch){ return ch.value; }));
+          // Filtrar consultasDetalle
+          const detFilt = (gd.consultasDetalle || []).filter(function(c) {
+            let label = '';
+            if (c.fecha && c.fecha.seconds) {
+              const dt = new Date(c.fecha.seconds * 1000);
+              label = dt.toLocaleDateString('es-VE', { weekday:'short', day:'2-digit', month:'2-digit' });
+            } else if (typeof c.fecha === 'string') label = c.fecha;
+            return diasSel.has(label);
+          });
+          if (detFilt.length === 0) return gd;
+          // Recalcular totales desde las consultas filtradas
+          const gf = { consultas: detFilt, consultasDetalle: detFilt,
+            formasPago:{dolares:0,movil:0,cashea:0,mixto:0,mixtoUSD:0,mixtoBS:0,otro:0},
+            servicios:{}, bruto:0, insumos:0, comision:0, ivaDocTotal:0, casheaFeeDoc:0, casheaFee:0 };
+          detFilt.forEach(function(c) {
+            gf.comision    += c.comision || 0;
+            gf.ivaDocTotal += c.iva      || 0;
+            gf.casheaFeeDoc+= c.cashea   || 0;
+            (c.servicios || []).forEach(function(s) {
+              gf.bruto   += s.precio || 0;
+              gf.insumos += s.insumos || 0;
+              const key = s.nombre;
+              if (!gf.servicios[key]) gf.servicios[key] = { nombre:s.nombre, count:0, netoDoc:0 };
+              gf.servicios[key].count++;
+              gf.servicios[key].netoDoc += s.neto || 0;
+            });
+            const fp = c.fp || '';
+            const v = c.comision || 0;
+            if (fp === 'dolares') gf.formasPago.dolares += v;
+            else if (fp === 'movil') gf.formasPago.movil += v;
+            else if (fp === 'cashea') { gf.formasPago.cashea += v; }
+            else if (fp === 'mixto') { gf.formasPago.mixto += v; gf.formasPago.mixtoUSD += v/2; gf.formasPago.mixtoBS += v/2; }
+            else gf.formasPago.otro += v;
+          });
+          return gf;
+        }
         async function _imprimir(tipo) {
+          const gFilt = _gFiltrado();
           const inp = document.getElementById(inputId);
           const abono = inp ? parseFloat(inp.value) || 0 : 0;
           if (abono > 0) {
@@ -624,12 +695,12 @@ window.mostrarDashboardVet = async () => {
             if (!conf.isConfirmed) return;
             await window._aplicarDeduccionDoc(nd, dd, abono);
             const deudaRestante = Math.max(0, dd - abono);
-            if (tipo === 'simple') window._imprimirReporteDoctorSimple(nd, gd, deudaRestante, abono);
-            else window._imprimirReporteDoctor(nd, gd, deudaRestante, abono);
+            if (tipo === 'simple') window._imprimirReporteDoctorSimple(nd, gFilt, deudaRestante, abono);
+            else window._imprimirReporteDoctor(nd, gFilt, deudaRestante, abono);
             window.mostrarDashboardVet && window.mostrarDashboardVet();
           } else {
-            if (tipo === 'simple') window._imprimirReporteDoctorSimple(nd, gd, dd, 0);
-            else window._imprimirReporteDoctor(nd, gd, dd, 0);
+            if (tipo === 'simple') window._imprimirReporteDoctorSimple(nd, gFilt, dd, 0);
+            else window._imprimirReporteDoctor(nd, gFilt, dd, 0);
           }
         }
         async function _soloDescontar() {
@@ -655,7 +726,7 @@ window.mostrarDashboardVet = async () => {
         btnSimple.onclick    = function() { _imprimir('simple'); };
         btnDetallado.onclick = function() { _imprimir('detallado'); };
         btnSoloDesc.onclick  = function() { _soloDescontar(); };
-      })(nombreDoc, g, deuda, deudaInputId);
+      })(nombreDoc, g, deuda, deudaInputId, diasSelectorId);
       botonesImp.appendChild(btnSimple);
       botonesImp.appendChild(btnDetallado);
       botonesImp.appendChild(btnSoloDesc);
