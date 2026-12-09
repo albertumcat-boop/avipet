@@ -7,7 +7,7 @@
 
 import { db } from './firebase-config.js';
 import {
-  collection, addDoc, doc, getDoc, updateDoc, setDoc, deleteDoc,
+  collection, addDoc, doc, getDoc, getDocFromServer, updateDoc, setDoc, deleteDoc,
   getDocs, query, where, orderBy, limit,
   onSnapshot, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -366,9 +366,9 @@ window.insertarServicio = async (v) => {
   let nombreFinal=v,precioFinal=0,porcServ=30;
   let insumosFirebase = null;
   try {
-    // Intentar con el nombre exacto primero, luego en mayusculas
-    let snap = await getDoc(doc(db,"servicios_maestro",v));
-    if (!snap.exists()) snap = await getDoc(doc(db,"servicios_maestro",v.toUpperCase()));
+    // Leer directo del servidor (evita caché local desactualizado)
+    let snap = await getDocFromServer(doc(db,"servicios_maestro",v));
+    if (!snap.exists()) snap = await getDocFromServer(doc(db,"servicios_maestro",v.toUpperCase()));
     if (snap.exists()) {
       const d = snap.data();
       precioFinal = parseFloat(d.precioVenta)||0;
