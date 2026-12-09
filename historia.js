@@ -384,16 +384,17 @@ window.insertarServicio = async (v) => {
         _mostrarBannerReferido();
       }
     } else {
-      const lrec=Object.keys(recetas).find(k=>normalizarNombre(k)===vLimpio);
-      precioFinal=lrec?recetas[lrec].precioVenta:0;
-      porcServ=CONFIG_PORC[v]??30;
-      console.log('[AVIPET] Servicio no en Firebase, usando receta local:', v);
+      // No está en Firestore — usar precio del selector (cargado desde Firestore al abrir)
+      const selOpt = document.querySelector('#selectorServicios option[value="'+v+'"]');
+      precioFinal = parseFloat(selOpt?.dataset.precioFirebase || 0);
+      porcServ    = parseFloat(selOpt?.dataset.porcFirebase   || 30);
+      console.log('[AVIPET] Servicio no encontrado en Firebase, usando precio del selector:', v, precioFinal);
     }
   } catch(e) {
     console.error('[AVIPET] Error cargando servicio Firebase:', e);
-    const lrec=Object.keys(recetas).find(k=>normalizarNombre(k)===vLimpio);
-    precioFinal=lrec?recetas[lrec].precioVenta:0;
-    porcServ=CONFIG_PORC[v]??30;
+    const selOpt = document.querySelector('#selectorServicios option[value="'+v+'"]');
+    precioFinal = parseFloat(selOpt?.dataset.precioFirebase || 0);
+    porcServ    = parseFloat(selOpt?.dataset.porcFirebase   || 30);
   }
 
   if(vLimpio.includes("kgadicional")){const kgs=prompt("KGs adicionales:");if(!kgs||isNaN(kgs)){document.getElementById('selectorServicios').value="";return;}nombreFinal=`KG ADICIONAL (${parseFloat(kgs)}kg)`;precioFinal=parseFloat(kgs)*7;porcServ=0;}
@@ -780,10 +781,8 @@ window.insertarServicio = async (v) => {
     insNuevos = [...window._cirugiaInsumosExtra];
     window._cirugiaInsumosExtra = null;
   } else {
-    // Sin Firebase: usar insumos fijos + recetas como antes
+    // Sin insumos en Firebase: solo insumos fijos médicos (no usar recetas hardcodeadas)
     if(cuerpo.querySelectorAll('.servicio-principal').length===1) insNuevos=[...insumosFijosMedicos];
-    const lrec=Object.keys(recetas).find(k=>normalizarNombre(k)===vLimpio);
-    if(lrec&&recetas[lrec].insumos)insNuevos=[...insNuevos,...recetas[lrec].insumos];
   }
 
   insNuevos.forEach(ins=>{
