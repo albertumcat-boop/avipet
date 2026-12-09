@@ -533,9 +533,9 @@ window.mostrarDashboardVet = async () => {
             '<tr style="background:'+bg+';border-left:3px solid '+borde+';">' +
               '<td style="padding:5px 6px;font-weight:700;color:#1e293b;text-transform:uppercase;font-size:9px;">'+(esEquipo?'🔪 ':'')+data.nombre+'</td>' +
               '<td style="padding:5px 6px;text-align:center;color:#64748b;font-weight:700;">'+data.count+'</td>' +
-              '<td style="padding:5px 6px;text-align:right;font-family:monospace;color:#64748b;">'+(esEquipo?'—':'$'+(data.comisionDoc||0).toFixed(2))+'</td>' +
-              '<td style="padding:5px 6px;text-align:right;color:#ef4444;font-family:monospace;">'+(esEquipo?'—':(data.ivaDoc>0?'−$'+data.ivaDoc.toFixed(2):'—'))+'</td>' +
-              '<td style="padding:5px 6px;text-align:right;color:#7c3aed;font-family:monospace;">'+(esEquipo?'—':(data.casheaDoc>0?'−$'+data.casheaDoc.toFixed(2):'—'))+'</td>' +
+              '<td style="padding:5px 6px;text-align:right;font-family:monospace;color:#64748b;">'+'$'+(data.comisionDoc||0).toFixed(2)+'</td>' +
+              '<td style="padding:5px 6px;text-align:right;color:#ef4444;font-family:monospace;">'+(data.ivaDoc>0?'−$'+data.ivaDoc.toFixed(2):'—')+'</td>' +
+              '<td style="padding:5px 6px;text-align:right;color:#7c3aed;font-family:monospace;">'+(data.casheaDoc>0?'−$'+data.casheaDoc.toFixed(2):'—')+'</td>' +
               '<td style="padding:5px 6px;text-align:right;font-weight:900;font-family:monospace;color:'+(esEquipo?'#854d0e':col.color)+';">$'+(data.netoDoc||0).toFixed(2)+'</td>' +
             '</tr>';
         });
