@@ -386,10 +386,10 @@ window.mostrarDashboardVet = async () => {
         const eq = c.cirugiaEquipo;
         const netoXDoc = parseFloat(eq.netoPorParticipante || eq.partePorDoctor || 0);
         const nomCir = (eq.nombre || 'CIRUGÍA').trim().toUpperCase();
-        const _partesCir = (eq.doctores || []).length + 1; // doctores + Avipet
-        const ivaXDoc    = parseFloat(((eq.ivaTotal || 0) / _partesCir).toFixed(2));
-        const insXDoc    = parseFloat(((eq.costoInsumosTotal || 0) / _partesCir).toFixed(2));
-        const brutoXDoc  = parseFloat((netoXDoc + ivaXDoc).toFixed(2)); // (precio-insumos)/partes
+        const _numDocsCir = (eq.doctores || []).length; // doctores (Avipet siempre 50%)
+        const ivaXDoc    = parseFloat(((eq.ivaTotal || 0) * 0.5 / _numDocsCir).toFixed(2));
+        const insXDoc    = parseFloat(((eq.costoInsumosTotal || 0) * 0.5 / _numDocsCir).toFixed(2));
+        const brutoXDoc  = parseFloat((netoXDoc + ivaXDoc).toFixed(2)); // (precio-insumos)*50%/numDocs
         (eq.doctores || []).forEach(function(docAy) {
           if (!docAy || docAy === nombreDoc) return; // principal ya procesado arriba
           if (!porDoctor[docAy]) {
@@ -397,7 +397,7 @@ window.mostrarDashboardVet = async () => {
               comision:0, bruto:0, insumos:0, casheaFee:0, casheaFeeDoc:0, ivaDocTotal:0, consultasDetalle:[], _soloEquipo:true };
           }
           const gAy = porDoctor[docAy];
-          const casheaXDoc = esCashea ? parseFloat(((eq.precio / _partesCir) * (feeCashea / (1 + feeCashea))).toFixed(2)) : 0;
+          const casheaXDoc = esCashea ? parseFloat(((eq.precio * 0.5 / _numDocsCir) * (feeCashea / (1 + feeCashea))).toFixed(2)) : 0;
           const netActual  = Math.max(0, parseFloat((netoXDoc - casheaXDoc).toFixed(2)));
           const keyCir = nomCir + '||equipo';
           if (!gAy.servicios[keyCir]) gAy.servicios[keyCir] = {
@@ -405,7 +405,7 @@ window.mostrarDashboardVet = async () => {
             alicuotaIVA: eq.alicuotaIVA || 0, cashea: esCashea, esEquipoCirugia: true
           };
           gAy.servicios[keyCir].count++;
-          gAy.servicios[keyCir].total      += parseFloat((eq.precio / _partesCir).toFixed(2));
+          gAy.servicios[keyCir].total      += parseFloat((eq.precio * 0.5 / _numDocsCir).toFixed(2));
           gAy.servicios[keyCir].comisionDoc += brutoXDoc;
           gAy.servicios[keyCir].ivaDoc     += ivaXDoc;
           gAy.servicios[keyCir].casheaDoc  += casheaXDoc;
@@ -413,7 +413,7 @@ window.mostrarDashboardVet = async () => {
           gAy.comision      += brutoXDoc;
           gAy.ivaDocTotal   += ivaXDoc;
           gAy.casheaFeeDoc  += casheaXDoc;
-          if (esCashea) gAy.casheaFee += parseFloat(((eq.precio / _partesCir) * (feeCashea / (1 + feeCashea))).toFixed(2));
+          if (esCashea) gAy.casheaFee += parseFloat(((eq.precio * 0.5 / _numDocsCir) * (feeCashea / (1 + feeCashea))).toFixed(2));
         });
       }
     });
