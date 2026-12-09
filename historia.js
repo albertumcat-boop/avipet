@@ -225,7 +225,8 @@ function _recalcularCombos() {
     // -- ANTIRRABICA --
     if (n.includes("vacunaantirrabica")) {
       const hayOtraVacuna = nombres.some((o, i) => i !== idx && o.includes("vacuna") && !o.includes("antirrabica"));
-      const precioNuevo   = hayOtraVacuna ? 25 : 30;
+      const precioBase    = parseFloat(fila.getAttribute('data-precio-base')) || 30;
+      const precioNuevo   = hayOtraVacuna ? Math.max(0, precioBase - 5) : precioBase;
       const precioActual  = parseFloat(fila.getAttribute('data-precio')) || 0;
 
       if (precioActual !== precioNuevo) {
@@ -760,15 +761,15 @@ window.insertarServicio = async (v) => {
     precioFinal=23;
   }
   else if(vLimpio.includes("vacunaantirrabica")){
-    // Precio base: solo -> $30, en combo con otra vacuna -> $25
-    precioFinal=30;
+    // Precio viene de Firestore (precioFinal ya cargado arriba)
+    // No sobreescribir — _recalcularCombos ajusta el descuento de combo al final
   }
 
   const grupoID="srv-"+Date.now();
   if(visual){if(visual.innerText.includes("Sin servicios"))visual.innerHTML="";const badge=document.createElement('div');badge.id="badge-"+grupoID;badge.className="bg-blue-50 text-blue-800 px-2 py-1 rounded border border-blue-200 mb-1 flex items-center gap-2";badge.innerHTML=`<span></span><span class="flex-1">${nombreFinal}</span>`;visual.appendChild(badge);}
   document.getElementById('contenedorInsumos').classList.remove('hidden');
   const cuerpo=document.getElementById('listaInsumosDinamica');
-  const ft=document.createElement('tr');ft.className="bg-slate-50 border-b-2 border-slate-200 text-slate-700 font-black servicio-principal";ft.setAttribute('data-grupo',grupoID);ft.setAttribute('data-precio',precioFinal);ft.setAttribute('data-porc',porcServ);ft.setAttribute('data-base-iva', window._servicioBaseIVA ?? precioFinal);ft.setAttribute('data-alicuota-iva', window._servicioAlicuotaIVA ?? 16);window._servicioBaseIVA=null;window._servicioAlicuotaIVA=null;
+  const ft=document.createElement('tr');ft.className="bg-slate-50 border-b-2 border-slate-200 text-slate-700 font-black servicio-principal";ft.setAttribute('data-grupo',grupoID);ft.setAttribute('data-precio',precioFinal);ft.setAttribute('data-precio-base',precioFinal);ft.setAttribute('data-porc',porcServ);ft.setAttribute('data-base-iva', window._servicioBaseIVA ?? precioFinal);ft.setAttribute('data-alicuota-iva', window._servicioAlicuotaIVA ?? 16);window._servicioBaseIVA=null;window._servicioAlicuotaIVA=null;
   ft.innerHTML=`<td colspan="3" class="p-2 text-[11px] uppercase">${nombreFinal} ($${precioFinal.toFixed(2)})<span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-2 text-[9px] border border-blue-200">${porcServ.toFixed(1)}% DOC</span></td><td class="p-2 text-center"><button onclick="window.eliminarServicioCompleto('${grupoID}',${precioFinal},event)" class="text-red-500 font-bold text-[11px]">X</button></td>`;
   cuerpo.appendChild(ft);
 
