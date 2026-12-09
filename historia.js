@@ -643,8 +643,9 @@ window.insertarServicio = async (v) => {
     const _cargosTotal = _cirVal.cargosAdicionales.reduce((s, c) => s + c.monto, 0);
     precioFinal = parseFloat((_precioBase + _cargosTotal).toFixed(2));
     const _equipoDoc = _cirVal.doctoresEquipo;
-    const _numDocs = _equipoDoc.length; // doctores en equipo (Avipet siempre se queda 50%)
-    porcServ = parseFloat((50 / _numDocs).toFixed(4)); // cada doctor recibe su parte del 50%
+    const _numDocs = _equipoDoc.length;
+    const _partes = _numDocs + 1; // doctores + Avipet, partes iguales
+    porcServ = parseFloat((100 / _partes).toFixed(4));
     const _ins15 = parseFloat((_precioBase * 0.15).toFixed(2));
     const _insAdicTotal = _cirVal.insumosAdicionales.reduce((s, i) => s + i.costo, 0);
     const _insTotal = parseFloat((_ins15 + _insAdicTotal).toFixed(2));
@@ -654,7 +655,7 @@ window.insertarServicio = async (v) => {
     const _ivaTotal = _aliq > 0 ? parseFloat((_baseIVA - _baseIVA / (1 + _aliq / 100)).toFixed(2)) : 0;
     // Cashea se aplica según formaPago al guardar, no aquí
     const _baseNeta = parseFloat((precioFinal - _ivaTotal - _insTotal).toFixed(2));
-    const _netoPorParticipante = parseFloat((_baseNeta * 0.5 / _numDocs).toFixed(2)); // 50% del neto dividido entre doctores
+    const _netoPorParticipante = parseFloat((_baseNeta / _partes).toFixed(2));
     // Globals para la fila del servicio (finanzas y buscador leen montoBaseIVA de aquí)
     window._servicioAlicuotaIVA = _aliq;
     window._servicioBaseIVA = parseFloat(_baseIVA.toFixed(2));
