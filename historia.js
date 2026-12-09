@@ -375,6 +375,7 @@ window.insertarServicio = async (v) => {
       porcServ    = parseFloat(d.porcDoc ?? d.porcentajeDoc ?? 30);
       window._servicioBaseIVA     = d.montoBaseIVA != null ? parseFloat(d.montoBaseIVA) : precioFinal;
       window._servicioAlicuotaIVA = d.alicuotaIVA  != null ? parseFloat(d.alicuotaIVA)  : 16;
+      console.log('[AVIPET] Datos Firebase para',v,'→ precioVenta:',d.precioVenta,'porcDoc:',d.porcDoc,'precioFinal calculado:',precioFinal);
       if (d.insumos && d.insumos.length > 0) {
         insumosFirebase = d.insumos;
         console.log('[AVIPET] Insumos Firebase para',v,':', d.insumos.map(i=>i.nombre+'(bloq:'+i.bloqueado+')'));
