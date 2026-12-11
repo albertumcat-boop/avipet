@@ -381,6 +381,13 @@ window.guardarPeluqueriaPro = async () => {
         pagoPeluEsta=sh; ingresoAvipetEsta=sh;
         extPeluqueros.forEach(e=>pagosExtEsta.push({nombre:e.nombre,rol:'peluquero',pago:sh}));
       }}
+      // Adicional peluquera por baño de perro: +$1 (≤$45) o +$2 (>$45), descontado de Avipet
+      const _esPerro = /perro|canino|dog/i.test(pet.especie||'');
+      const adicionalPelu = _esPerro ? (precioEsta <= 45 ? 1 : 2) : 0;
+      if (adicionalPelu > 0 && !esPremio) {
+        pagoPeluEsta   = parseFloat((pagoPeluEsta   + adicionalPelu).toFixed(2));
+        ingresoAvipetEsta = parseFloat((ingresoAvipetEsta - adicionalPelu).toFixed(2));
+      }
 
       const idFid=`${cedula}-${mascota}`.toLowerCase().replace(/\s+/g,'');
       const fidRef=doc(db,"fidelidad_peluqueria",idFid);
@@ -395,7 +402,7 @@ window.guardarPeluqueriaPro = async () => {
         precioTotal:precioEsta,visitaNumero:nuevaVis,
         fecha:serverTimestamp(),fechaSimple,hora,tipo:"PELUQUERIA",servicio:tipoServ,
         pagoPeluquera:pagoPeluEsta,pagoAyudante1:pagoAyu1Esta,pagoAyudanteExtra:pagoAyuExtEsta,
-        cargoAdmin:cargoAdminEsta,
+        cargoAdmin:cargoAdminEsta,adicionalPeluquera:adicionalPelu,
         ingresoAvipet:esPremio?0:ingresoAvipetEsta,
         externosPelu:pagosExtEsta,
         estatusPago:"pendiente",empleadoRegistro:nombreEmpleado,
@@ -1017,7 +1024,7 @@ window.imprimirReciboPelu = async (idServicio) => {
       <p class="center"><b>PAGO:</b> ${pagoStr}</p>
       <div class="sep"></div>
       <p style="font-size:9px;font-weight:bold;">DISTRIBUCIÓN:</p>
-      <p style="font-size:9px;">Miguelina: ${_fmtPago(parseFloat(d.pagoPeluquera||0))}</p>
+      <p style="font-size:9px;">Miguelina: ${_fmtPago(parseFloat(d.pagoPeluquera||0))}${parseFloat(d.adicionalPeluquera||0)>0?' <span style="color:#059669;font-size:8px;">(+$'+parseFloat(d.adicionalPeluquera).toFixed(2)+' bono perro)</span>':''}</p>
       ${parseFloat(d.pagoAyudante1||0)>0?`<p style="font-size:9px;">Adriani: ${_fmtPago(parseFloat(d.pagoAyudante1||0))}</p>`:''}
       ${parseFloat(d.pagoAyudanteExtra||0)>0?`<p style="font-size:9px;">Tridente: ${_fmtPago(parseFloat(d.pagoAyudanteExtra||0))}</p>`:''}
       ${(d.externosPelu&&d.externosPelu.length)?d.externosPelu.map(e=>`<p style="font-size:9px;">${e.nombre} (${e.rol==='peluquero'?'Peluquero':'Ayudante'}): ${_fmtPago(parseFloat(e.pago||0))}</p>`).join(''):''}
