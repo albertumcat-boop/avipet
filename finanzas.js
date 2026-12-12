@@ -1177,11 +1177,15 @@ window.mostrarDashboardPelu = async () => {
       const neto=parseFloat(r.ingresoAvipet||0), pagado=r.estatusPago==='pagado';
       const tieneA1=pagA1>0, modoPagoR=r.modoPago||'usd', esCashea=modoPagoR==='cashea';
       const adicPelu=parseFloat(r.adicionalPeluquera||0); totalAdicionalPelu+=adicPelu;
-      // IVA: si es baño medicado de perro, solo aplica sobre la fracción gravable (15/35), redondeada al entero
-      const esMedicado = idxMedicados.has(_idx);
+      if (adicPelu > 0) mascotasConBono++;
+
+      // IVA completo hasta el 14/12/2026; desde el 14/12/2026 solo el 20% no medicado lleva IVA
+      const esMedicada = idxMedicados.has(_idx);
       let baseIva = precio;
-      if (esMedicado) { baseIva = Math.round(precio * MEDICADO_RATIO); }
-      const ivaRec=parseFloat((baseIva-baseIva/1.16).toFixed(2));
+      if (aplicarNuevoProcesoIva) {
+        baseIva = esMedicada ? 0 : precio;
+      }
+      const ivaRec = baseIva > 0 ? parseFloat((baseIva - baseIva / 1.16).toFixed(2)) : 0;
       const casheaRec=esCashea?parseFloat((precio-precio/1.10).toFixed(2)):0;
       const netoPostIC=parseFloat((precio-ivaRec-casheaRec).toFixed(2));
       const adminAmtMes=parseFloat((netoPostIC-netoPostIC/1.12).toFixed(2));
@@ -1267,7 +1271,7 @@ window.mostrarDashboardPelu = async () => {
     else if(totalPeluBS>0){ html+='<p style="font-size:18px;font-weight:900;color:#92400e;margin:2px 0;">$'+totalNetoPeluModal.toFixed(2)+' en Bs</p>'; }
     else { html+='<p style="font-size:18px;font-weight:900;color:#7c3aed;margin:2px 0;">$'+totalNetoPeluModal.toFixed(2)+' USD</p>'; }
     html+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid #ddd6fe;"><p style="font-size:8px;color:#64748b;margin:1px 0;">Split bruto: <b>$'+totalPelu.toFixed(2)+'</b></p>';
-    if(totalAdicionalPelu>0) html+='<p style="font-size:8px;color:#059669;margin:1px 0;">+Bono perros ('+idxPerros.length+'): <b>+$'+totalAdicionalPelu.toFixed(2)+'</b></p>';
+    if(totalAdicionalPelu>0) html+='<p style="font-size:8px;color:#059669;margin:1px 0;">+Bono mascotas ('+mascotasConBono+'): <b>+$'+totalAdicionalPelu.toFixed(2)+'</b></p>';
     if(perrosConAyu>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−Ayudante x'+perrosConAyu+': <b>−$'+ayu1Total.toFixed(2)+'</b></p>';
     if(totalIvaPelu>0) html+='<p style="font-size:8px;color:#92400e;margin:1px 0;">−IVA'+(medicadosCount>0?' ('+medicadosCount+' med.)':'')+ ': <b>−$'+totalIvaPelu.toFixed(2)+'</b></p>';
     if(totalCasheaPelu>0) html+='<p style="font-size:8px;color:#7c3aed;margin:1px 0;">−Cashea: <b>−$'+totalCasheaPelu.toFixed(2)+'</b></p>';
@@ -1326,7 +1330,7 @@ window.mostrarDashboardPelu = async () => {
     }
 
     window._peluPrintData = {
-      miguelina:{ neto:totalNetoPeluModal, netoUSD:totalPeluUSD, netoBS:totalPeluBS, deuda:deudasEquipo['peluquera']||0, desglose:[{label:'Split bruto',val:'$'+totalPelu.toFixed(2)},...(totalAdicionalPelu>0?[{label:'+Bono perros ('+idxPerros.length+')',val:'+$'+totalAdicionalPelu.toFixed(2)}]:[]),...(perrosConAyu>0?[{label:'-Ayudante x'+perrosConAyu,val:'-$'+(perrosConAyu*2).toFixed(2)}]:[]),...(totalIvaPelu>0?[{label:'-IVA'+(medicadosCount>0?' ('+medicadosCount+' med.)':''),val:'-$'+totalIvaPelu.toFixed(2)}]:[]),...(totalCasheaPelu>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaPelu.toFixed(2)}]:[])] },
+      miguelina:{ neto:totalNetoPeluModal, netoUSD:totalPeluUSD, netoBS:totalPeluBS, deuda:deudasEquipo['peluquera']||0, desglose:[{label:'Split bruto',val:'$'+totalPelu.toFixed(2)},...(totalAdicionalPelu>0?[{label:'+Bono mascotas ('+mascotasConBono+')',val:'+$'+totalAdicionalPelu.toFixed(2)}]:[]),...(perrosConAyu>0?[{label:'-Ayudante x'+perrosConAyu,val:'-$'+(perrosConAyu*2).toFixed(2)}]:[]),...(totalIvaPelu>0?[{label:'-IVA'+(medicadosCount>0?' ('+medicadosCount+' med.)':''),val:'-$'+totalIvaPelu.toFixed(2)}]:[]),...(totalCasheaPelu>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaPelu.toFixed(2)}]:[])] },
       adriani:perrosConAyu>0?{ neto:ayu1USD+ayu1BS, netoUSD:ayu1USD, netoBS:ayu1BS, deuda:deudasEquipo['ayu1']||0, desglose:[{label:'Mascotas x $2',val:perrosConAyu+' × $2'}] }:null,
       daniel:hayExtra?{ neto:totalAyuExt-totalIvaExt-totalCasheaExt, netoUSD:totalAyuExtUSD, netoBS:totalAyuExtBS, deuda:deudasEquipo['ayuext']||0, desglose:[{label:'Split bruto',val:'$'+totalAyuExt.toFixed(2)},...(totalIvaExt>0?[{label:'-IVA prop.',val:'-$'+totalIvaExt.toFixed(2)}]:[]),...(totalCasheaExt>0?[{label:'-Cashea 10%',val:'-$'+totalCasheaExt.toFixed(2)}]:[])] }:null,
     };
