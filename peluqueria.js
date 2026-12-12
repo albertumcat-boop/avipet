@@ -355,9 +355,17 @@ window.guardarPeluqueriaPro = async () => {
     const totalAyu1  = cantConAyu * 1; // $1 por perro — sin multiplicar
     const descPeluPorPerro = tieneAyu1 ? 1 : 0; // $1 descontado a peluquera por perro
 
-    for (const pet of mascotas) {
+   for (const pet of mascotas) {
       const mascota = pet.nombre;
       const raza    = pet.raza;
+
+      const idFid=`${cedula}-${mascota}`.toLowerCase().replace(/\s+/g,'');
+      const fidRef=doc(db,"fidelidad_peluqueria",idFid);
+      let visitas=0;
+      try{const fidSnap=await getDoc(fidRef);visitas=fidSnap.exists()?(fidSnap.data().contador||0):0;}catch(_){}
+      let nuevaVis=visitas+1;if(nuevaVis>10)nuevaVis=1;
+      const esPremio=nuevaVis===10;
+      if(esPremio) premios.push(mascota);
 
       // Precio: usar el individual si lo tiene, si no el precio general del formulario
       const precioEsta = pet.precioIndividual !== null ? pet.precioIndividual : precioFinal;
@@ -385,17 +393,9 @@ window.guardarPeluqueriaPro = async () => {
       const _esPerro = /perro|canino|dog/i.test(pet.especie||'');
       const adicionalPelu = _esPerro ? (precioEsta <= 45 ? 1 : 2) : 0;
       if (adicionalPelu > 0 && !esPremio) {
-        pagoPeluEsta   = parseFloat((pagoPeluEsta   + adicionalPelu).toFixed(2));
+        pagoPeluEsta      = parseFloat((pagoPeluEsta   + adicionalPelu).toFixed(2));
         ingresoAvipetEsta = parseFloat((ingresoAvipetEsta - adicionalPelu).toFixed(2));
       }
-
-      const idFid=`${cedula}-${mascota}`.toLowerCase().replace(/\s+/g,'');
-      const fidRef=doc(db,"fidelidad_peluqueria",idFid);
-      let visitas=0;
-      try{const fidSnap=await getDoc(fidRef);visitas=fidSnap.exists()?(fidSnap.data().contador||0):0;}catch(_){}
-      let nuevaVis=visitas+1;if(nuevaVis>10)nuevaVis=1;
-      const esPremio=nuevaVis===10;
-      if(esPremio) premios.push(mascota);
 
       await addDoc(collection(db,"servicios_estetica"),{
         cedulaCliente:cedula,duenio,paciente:mascota,raza,especie:pet.especie||'',telefono,telefono2,direccion,condicion,
