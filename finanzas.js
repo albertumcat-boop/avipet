@@ -1165,11 +1165,15 @@ window.mostrarDashboardPelu = async () => {
     let totalAdicionalPelu=0;
     let rows = '';
 
-    // Baño medicado: 80% de los baños de perro son medicados (IVA solo sobre 15/35 del precio)
-    const MEDICADO_RATIO = 15/35; // fracción del precio sujeta a IVA
-    const idxPerros = servicios.map((r,i)=>(/perro|canino|dog/i.test(r.especie||'')?i:-1)).filter(i=>i>=0);
-    const medicadosCount = Math.round(idxPerros.length * 0.8);
-    const idxMedicados = new Set(idxPerros.slice(0, medicadosCount));
+    // Hasta el lunes 14/12/2026: IVA completo (16%) sobre cada servicio registrado.
+    // A partir del lunes 14/12/2026: 80% de mascotas (medicadas) exentas de IVA, 20% con IVA (16%).
+    const FECHA_INICIO_NUEVO_PROCESO_IVA = new Date(2026, 11, 14, 0, 0, 0); // Lunes 14 de diciembre de 2026
+    const aplicarNuevoProcesoIva = new Date() >= FECHA_INICIO_NUEVO_PROCESO_IVA;
+
+    const idxMascotas = servicios.map((_, i) => i);
+    const medicadosCount = aplicarNuevoProcesoIva ? Math.round(idxMascotas.length * 0.8) : 0;
+    const idxMedicados = new Set(idxMascotas.slice(0, medicadosCount));
+    let mascotasConBono = 0;
 
     servicios.forEach(function(r, _idx) {
       const precio=parseFloat(r.precioTotal||0), pagPelu=parseFloat(r.pagoPeluquera||0);
